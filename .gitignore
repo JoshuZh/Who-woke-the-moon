@@ -1,0 +1,7 @@
+# Builds go on the Releases page, not in the repository
+*.zip
+*.exe
+*.pck
+*.dll
+.godot/
+export/

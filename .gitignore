@@ -1,7 +1,17 @@
+# Godot's import cache and editor settings (rebuilt when the project opens)
+.godot/
+*.translation
+override.cfg
+
 # Builds go on the Releases page, not in the repository
+build/
+export/
 *.zip
 *.exe
 *.pck
-*.dll
-.godot/
-export/
+*.x86_64
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini

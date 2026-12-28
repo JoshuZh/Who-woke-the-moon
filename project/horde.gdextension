@@ -1,0 +1,10 @@
+[configuration]
+entry_symbol = "horde_init"
+compatibility_minimum = "4.7"
+reloadable = false
+
+[libraries]
+linux.debug.x86_64 = "res://bin/libhorde.linux.template_release.x86_64.so"
+linux.release.x86_64 = "res://bin/libhorde.linux.template_release.x86_64.so"
+windows.debug.x86_64 = "res://bin/libhorde.windows.template_release.x86_64.dll"
+windows.release.x86_64 = "res://bin/libhorde.windows.template_release.x86_64.dll"

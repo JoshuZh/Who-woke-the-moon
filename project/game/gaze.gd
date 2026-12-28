@@ -1,0 +1,333 @@
+class_name Gaze
+extends Node3D
+
+
+
+
+
+const YAWN: float = 2.6
+const LOOKS: float = 7.0
+const EVERY: float = 72.0
+const WAKES: float = 14.0
+const STILL: float = 0.18
+const HURTS: float = 0.2
+const HEARS: float = 3.0
+const AGAIN: float = 1.5
+
+var run: Run
+var horde: Horde
+var charge: float = 0.3
+var state: String = ""
+var t: float = 0.0
+var at: Vector3
+var vel: Vector3
+var size: float = 4.5
+var count: int = 0
+var pulls: int = 0
+var napping: bool = false
+var caught: bool = false
+var times: int = 0
+var caught_total: int = 0
+var noise: float = 0.0
+var rested: float = 0.0
+var _still: float = 0.0
+var _in: float = 0.0
+var _hop: float = 0.0
+var _long: float = LOOKS
+var _kills: int = 0
+var _daze: float = 0.0
+var _dim: float = 0.0
+var _side: float = 1.0
+var _disc: MeshInstance3D
+var _shaft: MeshInstance3D
+var _missed: bool = false
+
+
+var _owl: bool = false
+
+
+func setup(r: Run) -> void:
+	run = r
+	horde = r.horde
+	charge = 0.3 if not run.lesson else 0.0
+
+
+
+func gather() -> void:
+	_over(false)
+	_owl = false
+	charge = minf(charge, 0.35)
+	_kills = run.kills
+	for n: Node in [_disc, _shaft]:
+		if n != null:
+			n.queue_free()
+	_disc = MeshInstance3D.new()
+	_disc.mesh = Fx.disc()
+	_disc.material_override = Fx.flat_material(run.world, 9)
+	_shaft = MeshInstance3D.new()
+	var c: = CylinderMesh.new()
+	c.top_radius = 0.55
+	c.bottom_radius = 1.0
+	c.height = 1.0
+	c.radial_segments = 22
+	c.rings = 1
+	c.cap_top = false
+	c.cap_bottom = false
+	_shaft.mesh = c
+	var m: = ShaderMaterial.new()
+	m.shader = preload("res://art/gaze.gdshader")
+	_shaft.material_override = m
+	for n: MeshInstance3D in [_disc, _shaft]:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.visible = false
+		add_child(n)
+
+
+func looking() -> bool:
+	return state == "look"
+
+
+func down() -> bool:
+	return not state.is_empty()
+
+
+
+func due() -> float:
+	return (1.0 - charge) * EVERY / maxf(0.2, run.stat["moon"] * run.tides.reach())
+
+
+
+func off() -> bool:
+	return run.boss != null and (run.boss.kind in [15, 20] or run.boss.state == "turn" or run.boss.hp() <= 0.0)
+
+
+
+func sneak() -> float:
+	return 1.0 if state != "look" or caught or napping else 1.0 + 0.6 * run.stat["moon"] + 0.25 * run.tides.n("bowling") + 0.1 * run.star("sleeper") + 0.15 * run.star("lamp")
+
+
+func radius() -> float:
+	return size * pow(0.87, run.tides.n("tophat"))
+
+
+
+func hush(secs: float) -> void:
+	horde.daze(run.hero.pos, 60.0, secs, 0.0)
+	run.fx.ring(run.hero.pos, 20.0, Color("a9a4ff"), 0.7)
+
+
+func begin() -> void:
+	if down() or run.hero.arriving > 0.0:
+		return
+	state = "yawn"
+	t = 0.0
+	charge = 0.0
+	caught = false
+	times = 0
+	noise = 0.0
+	rested = 0.0
+	_in = 0.0
+	count = 0
+	_missed = false
+	_long = LOOKS + 2.0 * run.tides.n("elastic")
+	_side = 1.0 if run.rng.randf() < 0.5 else -1.0
+	Sfx.play("lullaby", 0.9, -4.0)
+	if run.co != null and run.co.host:
+		run.co.moon(["yawn", run.hero.pos, size])
+
+
+func step(dt: float, input: Dictionary) -> void:
+	var now: int = run.kills
+	var h: Hero = run.hero
+	_hop = _hop + dt if not h.grounded else 0.0
+	if state.is_empty():
+		_kills = now
+		if run.lesson or off() or not h.alive and (run.co == null or run.co.count() <= 1) or run.co != null and not run.co.host:
+
+			return
+		charge = minf(1.0, charge + dt / EVERY * run.stat["moon"] * run.tides.reach())
+		if charge >= 1.0:
+			begin()
+		return
+	t += dt
+	var move: Vector2 = input.get("move", Vector2.ZERO)
+	var busy: bool = move.length() > 0.2
+	for k: String in ["jump_now", "jump", "skill_now", "skill2_now", "smash_now", "gadget_now", "fire"]:
+		busy = busy or bool(input.get(k, false))
+	_still = 0.0 if busy or not h.grounded or h.v_flat() > 3.0 and run.quirk.id != "toot" or not h.act.is_empty() else _still + dt
+	var was: bool = napping
+	napping = h.alive and _still > STILL
+	if napping:
+		horde.pull(h.pos, 3.4, -9.0 if not was else -22.0 * dt)
+	if state == "yawn":
+		if t >= YAWN + 0.5 * run.star("yawn"):
+			_open()
+		return
+	count += now - _kills
+	_kills = now
+	if off():
+		_over(true)
+		return
+	_daze -= dt
+	if _daze <= 0.0:
+		_daze = 0.4
+		horde.daze(h.pos, 95.0, 0.75, 0.0)
+	noise = clampf(noise + (dt / HEARS if _still <= 0.0 else - dt * 1.6), 0.0, 1.0)
+	if napping:
+		rested += dt
+		h.heal(run.stat["hp"] * 0.022 * (1.0 + 0.25 * run.star("nap")) * dt)
+	_hunt(dt)
+	if t >= _long:
+		_over(true)
+
+
+func _open() -> void:
+	state = "look"
+	t = 0.0
+	size = 4.2 + 0.25 * run.moods()
+	_kills = run.kills
+	_daze = 0.0
+	var h: Hero = run.hero
+	horde.clear_bolts(h.pos + Vector3(0, 1, 0), 60.0)
+	var ahead: Vector3 = Vector3(h.look.x, 0, h.look.z).normalized()
+	at = h.pos + (ahead * 0.75 + ahead.cross(Vector3.UP) * _side).normalized() * 27.0
+	vel = Vector3.ZERO
+	Sfx.play("gong", 1.5, -8.0)
+	run.tides.opened()
+	run.recount()
+
+
+
+func _hunt(dt: float) -> void:
+	var h: Hero = run.hero
+	var to: Vector3 = h.pos - at
+	to.y = 0.0
+	var fast: float = 7.0 + 0.75 * t + 0.5 * run.moods()
+	var want: Vector3
+	if not h.alive or caught and napping:
+		want = - to.normalized() * 6.0
+	elif napping:
+		want = Vector3(sin(t * 1.3 * _side), 0, cos(t * 1.7)) * 5.0 + to.limit_length(1.0) * 1.5
+	else:
+		want = to.normalized() * lerpf(fast, maxf(fast, h.v_flat() + 10.0), noise * noise)
+	vel = vel.lerp(want, 1.0 - exp(- dt * lerpf(1.7, 4.5, noise)))
+	at += vel * dt
+	at.y = horde.ground(at.x, at.z)
+	var out: bool = _hop > 0.0 and _hop < 1.0 and run.items.has("pogo")
+	if to.length() < radius() and h.alive and not napping and not out and h.act != "mole":
+		_in += dt
+		if _in > 0.22:
+			_catch()
+	else:
+		_in = move_toward(_in, 0.0, dt)
+
+
+func _catch() -> void:
+	var h: Hero = run.hero
+	if run.items.has("penny") and not _missed and run.rng.randf() < minf(0.75, 0.25 * run.tides.n("penny")):
+		_missed = true
+		_in = -1.5
+		run.say("Heads! It did not see you")
+		return
+	if run.full("owl") and not _owl:
+		_owl = true
+		_in = -2.5
+		run.say("Who, me? It looked right past you")
+		return
+	caught = true
+	times += 1
+	_in = 0.22 - AGAIN
+	_daze = 2.6
+	run.shake(0.6)
+	Sfx.play("roar", 1.1, -3.0)
+	run.fx.ring(at, radius(), Color("ff7a6a"), 0.6)
+	h.shield = 0.0
+	if run.star("beam2") > 0:
+		pass
+	elif run.quirk.id == "ben":
+		run.quirk.nerve = 0
+		run.quirk._whole = 0.0
+	else:
+		var was: float = h.hp
+		h.hp = maxf(1.0, h.hp - (run.stat["hp"] * HURTS * (0.65 if float(run.level_def["dmg"]) < 0.6 else 1.0) * (1.0 + 0.5 * (times - 1)) * (1.0 - 0.25 * run.star("liar"))))
+		run.note_hit(was - h.hp, "the moon's light")
+	h.flinch()
+	caught_total += 1
+	run.moon_caught.emit(times)
+
+	if caught_total == 1 and run.co == null:
+		run.shouted.emit("Caught!", "Moving in its light costs health, and the moon wakes sooner")
+	if times == 1:
+		run.heard.emit("caught", 1)
+	if run.star("back") > 0:
+		pass
+	elif run.co != null:
+		run.co.stir(WAKES)
+		run.co.caught()
+
+	else:
+		run.extra += WAKES
+
+
+func _over(well: bool) -> void:
+	var was: String = state
+	state = ""
+	t = 0.0
+	napping = false
+	_still = 0.0
+	if was == "look" and run.stat.has("hp"):
+		run.recount()
+		run.moonlit = 12.0
+	if was != "look" or not well or not run.hero.alive:
+		return
+	if caught:
+		return
+	pulls += 1
+	run.tides.fooled()
+	run.heard.emit("moons", pulls)
+	run.heard.emit("moon", count)
+	run.learn(run.need() * 0.2 + minf(count, 60.0) * 0.6 * run.stat["xp"])
+	if count > 0:
+		run.say("The moon saw nothing. %d beaten in their sleep" % count)
+	else:
+		run.say("The moon saw nothing. You feel rested" if rested > 2.0 else "The moon saw nothing")
+	Sfx.play("shrine", 1.5, -5.0)
+
+
+
+func hear(who: int, l: Array) -> void:
+	if l.is_empty() or str(l[0]) != "yawn" or run.co == null or run.co.host or who != 1:
+		return
+	begin()
+
+
+
+
+func draw(_alpha: float, delta: float) -> void:
+	var on: float = 0.0
+	if state == "yawn":
+		on = smoothstep(0.3, YAWN, t) * 0.8
+	elif state == "look":
+		on = 1.0
+	_dim = move_toward(_dim, on, delta * 1.6)
+	run.world.dim(_dim * 0.34)
+	if _dim > 0.0:
+		RenderingServer.global_shader_parameter_set("moon_open", lerpf(clampf(run.mood() / 7.0, 0.0, 1.0), 1.0 if state == "look" else 0.55 + 0.2 * sin(run.time * 9.0), _dim))
+	if _disc == null:
+		return
+	_disc.visible = state == "look"
+	_shaft.visible = state == "look"
+	if state != "look":
+		return
+	var open: float = smoothstep(0.0, 0.5, t) * smoothstep(0.0, 0.4, _long - t)
+	var r: float = maxf(0.05, radius() * open)
+	var c: Color = Color("ff8a7a") if caught else Color("ffe9a0").lerp(Color("ffb070"), noise)
+	_disc.transform = Transform3D(Basis.from_scale(Vector3(r, 1, r)), at)
+	var m: ShaderMaterial = _disc.material_override
+	m.set_shader_parameter("tint", Color(c, 0.9))
+	m.set_shader_parameter("t", clampf(_in / 0.22, 0.0, 1.0))
+	var up: Vector3 = Vector3(0.0, 0.62, -0.78).normalized()
+	var x: Vector3 = Vector3.RIGHT
+	_shaft.transform = Transform3D(Basis(x * r, up * 90.0, x.cross(up) * r), at + up * 45.0)
+	(_shaft.material_override as ShaderMaterial).set_shader_parameter("tint", c)
+	(_shaft.material_override as ShaderMaterial).set_shader_parameter("on", open)

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/title.jpg" alt="Who Woke the Moon? title screen" width="820">
+  <img src="docs/images/logo.png" alt="Who Woke the Moon?" width="520">
 </p>
 
 <h1 align="center">Who Woke the Moon?</h1>
@@ -7,7 +7,11 @@
 <p align="center">
   A 3D horde survivor set in a candy-coloured bedtime dream, for one player or up to four friends online.
   <br>
-  <b>Latest version: 3.6.0</b> · Windows · <a href="../../releases/latest">Download</a> · <a href="CHANGELOG.md">Changelog</a>
+  <b>Latest version: 3.6.0</b> · Windows · <a href="../../releases/latest">Download</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="docs/building.md">Build from source</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/banner.jpg" alt="The heroes and the dreams under an angry moon" width="900">
 </p>
 
 ---
@@ -87,11 +91,27 @@ The first night now teaches you as you go, the moon explains herself before she 
 
 ## Built with
 
-- [Godot Engine 4.7](https://godotengine.org) (Compatibility renderer)
+- [Godot Engine 4.7](https://godotengine.org) (Compatibility renderer, typed GDScript)
 - [GodotSteam](https://godotsteam.com) for Steam lobbies and invites
-- A small C++ extension that moves and draws every foe, shot and star
+- Horde, a small C++ extension that moves and draws every foe, shot and star
 
-Third-party licences are listed in `LICENSES.txt` inside the download.
+## Project layout
+
+The game’s source is a Godot project in [`project/`](project). Open `project/project.godot` in Godot 4.7.2 to run it.
+
+| Folder | Contents |
+|---|---|
+| [`project/art/`](project/art) | Assets: 3D models, pixel textures, icons, sky, postcards and shaders |
+| [`project/audio/`](project/audio) | Assets: music and sound effects |
+| [`project/fonts/`](project/fonts) | Assets: fonts and their licences |
+| [`project/core/`](project/core) | Code: game data, numbers, story and the skill tree |
+| [`project/game/`](project/game) | Code: a night of play, heroes, weapons, bosses, the moon and co-op |
+| [`project/ui/`](project/ui) | Code: menus, HUD and every page |
+| [`project/net/`](project/net) | Code: online connection and Steam |
+| [`project/bin/`](project/bin), [`project/addons/`](project/addons) | Libraries: the Horde extension and GodotSteam |
+| [`docs/`](docs) | Guides, release notes, test checklists and screenshots |
+
+More detail on every folder is in the [project guide](docs/project-guide.md). How to export a build and publish a release is in [building and releasing](docs/building.md).
 
 ## Feedback
 
@@ -99,4 +119,4 @@ Found a bug or have an idea? Open an [issue](../../issues) with what happened, w
 
 ## Copyright
 
-© 2026 Josh. All rights reserved. The game, its art, music and writing may not be copied, redistributed or sold without permission.
+© 2026 Josh. All rights reserved. The source is public so you can follow the game’s development, but the game, its code, art, music and writing may not be copied, redistributed or sold without permission. Third-party parts keep their own licences: see [LICENSE.md](LICENSE.md).

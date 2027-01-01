@@ -14,11 +14,11 @@ const MOVES: Dictionary = {
 	"hotbottle": {
 		"leak": ["rain", {"count": 9, "every": 0.32, "bolt": 0, "r": 2.7, "far": 7.0, "stay": 4.0, "mark": 1}],
 		"steam": ["breath", {"bolt": 3, "count": 44, "speed": 15.0, "turn": 2.1, "mark": 1}],
-		"flop": ["hops", {"times": 3, "hang": 1.15, "r": 6.2, "ring": 10, "bolt": 0}],
+		"flop": ["hops", {"times": 3, "hang": 1.3, "r": 6.2, "ring": 10, "bolt": 0}],
 		"boil": ["bands", {"times": 4, "mark": 1}],
 		"bunnies": ["call", {"foe": 69, "count": 16, "around": 9.0, "words": []}]},
 	"toadlamp": {
-		"hop": ["hops", {"times": 3, "hang": 1.25, "r": 6.8, "ring": 12, "bolt": 4}],
+		"hop": ["hops", {"times": 3, "hang": 1.4, "r": 6.8, "ring": 12, "bolt": 4}],
 		"tongue": ["lines", {"times": 4, "arms": 1, "spread": 0.0, "mark": 3, "lead": 0.4}],
 		"blink": ["rings", {"count": 5, "every": 0.75, "n": 22, "speed": 9.0, "bolt": 4, "gaps": 4}],
 		"croak": ["bands", {"times": 4, "mark": 3}],
@@ -33,7 +33,7 @@ const MOVES: Dictionary = {
 		"steam": ["breath", {"bolt": 3, "count": 48, "speed": 16.0, "turn": 2.4, "mark": 1}],
 		"spill": ["rain", {"count": 11, "every": 0.26, "bolt": 0, "r": 2.6, "far": 8.0, "stay": 4.5, "mark": 1}],
 		"whistle": ["rings", {"count": 6, "every": 0.55, "n": 20, "speed": 10.5, "bolt": 0, "gaps": 3}],
-		"stomp": ["hops", {"times": 3, "hang": 1.05, "r": 6.0, "ring": 10, "bolt": 0}],
+		"stomp": ["hops", {"times": 3, "hang": 1.25, "r": 6.0, "ring": 10, "bolt": 0}],
 		"toasters": ["call", {"foe": 77, "count": 6, "around": 13.0, "words": []}],
 		"jets": ["hands_", {"count": 15, "every": 0.3, "arms": 3, "mark": 1}]},
 	"stork": {
@@ -51,7 +51,7 @@ const MOVES: Dictionary = {
 		"eyes": ["spiral", {"count": 44, "every": 0.12, "arms": 4, "speed": 8.5, "bolt": 0}]},
 	"duke": {
 		"waves": ["wall", {"times": 4, "mark": 2}],
-		"flop": ["hops", {"times": 3, "hang": 1.2, "r": 6.8, "ring": 12, "bolt": 2}],
+		"flop": ["hops", {"times": 3, "hang": 1.4, "r": 6.8, "ring": 12, "bolt": 2}],
 		"squeak": ["rings", {"count": 5, "every": 0.65, "n": 22, "speed": 9.5, "bolt": 4, "gaps": 4}],
 		"bubbles": ["rain", {"count": 14, "every": 0.22, "bolt": 2, "r": 2.6, "far": 7.0}],
 		"ducks": ["call", {"foe": 36, "count": 13, "around": 10.0, "words": ["Quack", "The whole family is in the bath"]}]},
@@ -64,7 +64,7 @@ const MOVES: Dictionary = {
 		"drain": ["reel", {"r": 8.0, "bolt": 2, "words": "Somebody pulled the plug!"}]},
 	"wardrobe": {
 		"coats": ["fans", {"count": 9, "every": 0.38, "n": 7, "wide": 1.5, "speed": 12.0, "bolt": 5}],
-		"slam": ["hops", {"times": 3, "hang": 1.0, "r": 6.4, "ring": 12, "bolt": 3}],
+		"slam": ["hops", {"times": 3, "hang": 1.35, "r": 6.4, "ring": 12, "bolt": 3}],
 		"inside": ["reel", {"r": 8.5, "bolt": 5, "words": "It wants you inside!"}],
 		"tongue": ["lines", {"times": 5, "arms": 1, "spread": 0.0, "mark": 0, "lead": 0.45}],
 		"moths": ["call", {"foe": 82, "count": 15, "around": 11.0, "words": []}],
@@ -73,7 +73,7 @@ const MOVES: Dictionary = {
 		"gallop": ["rush", {"times": 4, "speed": 29.0, "secs": 0.8, "sides": 3}],
 		"rock": ["bands", {"times": 5, "mark": 1}],
 		"kick": ["fans", {"count": 7, "every": 0.45, "n": 9, "wide": 1.9, "speed": 13.0, "bolt": 4}],
-		"vault": ["hops", {"times": 3, "hang": 1.2, "r": 6.6, "ring": 12, "bolt": 4}],
+		"vault": ["hops", {"times": 3, "hang": 1.35, "r": 6.6, "ring": 12, "bolt": 4}],
 		"spiders": ["call", {"foe": 83, "count": 11, "around": 10.0, "words": []}]},
 	"nutcracker": {
 		"sabre": ["arc", {"times": 5, "mark": 0}],
@@ -86,7 +86,7 @@ const MOVES: Dictionary = {
 		"snowballs": ["rain", {"count": 17, "every": 0.21, "bolt": 2, "r": 3.0, "far": 8.0, "stay": 2.0, "mark": 3}],
 		"roar": ["breath", {"bolt": 2, "count": 56, "speed": 17.0, "turn": 2.6, "mark": 2}],
 		"stamp": ["bands", {"times": 6, "mark": 2}],
-		"pounce": ["hops", {"times": 4, "hang": 1.1, "r": 7.0, "ring": 14, "bolt": 2}],
+		"pounce": ["hops", {"times": 4, "hang": 1.4, "r": 7.0, "ring": 14, "bolt": 2}],
 		"slide": ["rush", {"times": 3, "speed": 27.0, "secs": 0.85, "trail": 2}],
 		"penguins": ["call", {"foe": 42, "count": 9, "around": 13.0, "words": ["Belly down", "He taught them that"]}]},
 	"claw": {
@@ -98,7 +98,7 @@ const MOVES: Dictionary = {
 		"next": ["call", {"foe": 57, "count": 9, "around": 13.0, "words": ["One more go", "A fish in every bag"]}]},
 	"librarian": {
 		"shush": ["bands", {"times": 6, "mark": 3}],
-		"stamp": ["hops", {"times": 4, "hang": 1.1, "r": 7.0, "ring": 14, "bolt": 1}],
+		"stamp": ["hops", {"times": 4, "hang": 1.4, "r": 7.0, "ring": 14, "bolt": 1}],
 		"pages": ["fans", {"count": 11, "every": 0.3, "n": 9, "wide": 1.9, "speed": 13.0, "bolt": 3}],
 		"shelves": ["wall", {"times": 5, "mark": 5}],
 		"ink": ["rain", {"count": 16, "every": 0.22, "bolt": 5, "r": 2.8, "far": 8.0, "stay": 4.0, "mark": 3}],
@@ -109,23 +109,23 @@ const MOVES: Dictionary = {
 		"under": ["reel", {"r": 9.5, "bolt": 5, "words": "It is pulling you under!"}],
 		"knock": ["bands", {"times": 6, "mark": 0}],
 		"eyes": ["spiral", {"count": 54, "every": 0.1, "arms": 4, "speed": 10.0, "bolt": 5}],
-		"pounce": ["hops", {"times": 4, "hang": 1.1, "r": 7.8, "ring": 16, "bolt": 5}],
+		"pounce": ["hops", {"times": 4, "hang": 1.55, "r": 7.8, "ring": 16, "bolt": 5}],
 		"lost": ["rain", {"count": 21, "every": 0.17, "bolt": 2, "r": 3.0, "far": 9.0, "stay": 2.5, "mark": 3}],
 		"arms": ["cage", {"times": 5, "mark": 3}],
 		"hands": ["call", {"foe": 61, "count": 11, "around": 13.0, "words": ["Hands", "They only want to hold on to something"]}],
 		"breath": ["breath", {"bolt": 1, "count": 58, "speed": 17.0, "turn": 2.6, "mark": 0}]},
 	"nightmare": {
 		"gallop": ["rush", {"times": 3, "speed": 26.0, "secs": 0.8, "trail": 3}],
-		"mane": ["fans", {"count": 8, "every": 0.42, "n": 7, "wide": 1.7, "speed": 11.0, "bolt": 5}],
+		"mane": ["fans", {"count": 6, "every": 0.5, "n": 7, "wide": 1.7, "speed": 11.0, "bolt": 5}],
 		"rear": ["bands", {"times": 3, "mark": 3}],
-		"vault": ["hops", {"times": 2, "hang": 1.2, "r": 6.2, "ring": 10, "bolt": 5}],
+		"vault": ["hops", {"times": 2, "hang": 1.3, "r": 6.2, "ring": 10, "bolt": 5}],
 		"foals": ["call", {"foe": 98, "count": 10, "around": 12.0, "words": ["Her foals", "They take after their mother"]}]},
 	"popup": {
 		"fire": ["breath", {"bolt": 1, "count": 46, "speed": 15.0, "turn": 2.2, "mark": 1}],
 		"unfold": ["cage", {"times": 3, "mark": 0}],
 		"papercut": ["fans", {"count": 9, "every": 0.38, "n": 9, "wide": 1.8, "speed": 13.0, "bolt": 0}],
 		"fold": ["wall", {"times": 4, "mark": 1}],
-		"hop": ["hops", {"times": 3, "hang": 1.15, "r": 6.4, "ring": 12, "bolt": 0}],
+		"hop": ["hops", {"times": 3, "hang": 1.35, "r": 6.4, "ring": 12, "bolt": 0}],
 		"cranes": ["call", {"foe": 99, "count": 10, "around": 13.0, "words": ["Fold, fold, fold", "Paper cranes, and all of them are angry"]}]},
 	"washer": {
 		"rinse": ["rings", {"count": 6, "every": 0.6, "n": 22, "speed": 10.0, "bolt": 2, "gaps": 3}],
@@ -133,19 +133,19 @@ const MOVES: Dictionary = {
 		"shake": ["rush", {"times": 3, "speed": 25.0, "secs": 0.8, "trail": 2}],
 		"suds": ["rain", {"count": 17, "every": 0.21, "bolt": 2, "r": 2.8, "far": 8.0, "stay": 3.0, "mark": 2}],
 		"tumble": ["reel", {"r": 8.5, "bolt": 2, "words": "It wants to wash you! Run!"}],
-		"thump": ["hops", {"times": 4, "hang": 1.1, "r": 7.0, "ring": 14, "bolt": 2}],
+		"thump": ["hops", {"times": 4, "hang": 1.4, "r": 7.0, "ring": 14, "bolt": 2}],
 		"socks": ["call", {"foe": 24, "count": 12, "around": 13.0, "words": ["Every other sock", "It never gives back the pair"]}]},
 	"gnome": {
 		"rake": ["lines", {"times": 4, "arms": 5, "spread": 0.36, "mark": 1}],
 		"cast": ["reel", {"r": 8.0, "bolt": 4, "words": "You are on the hook! Run!"}],
 		"stomp": ["bands", {"times": 5, "mark": 0}],
 		"bulbs": ["rain", {"count": 15, "every": 0.23, "bolt": 4, "r": 2.7, "far": 8.0}],
-		"topple": ["hops", {"times": 3, "hang": 1.15, "r": 6.6, "ring": 12, "bolt": 0}],
+		"topple": ["hops", {"times": 3, "hang": 1.35, "r": 6.6, "ring": 12, "bolt": 0}],
 		"mushrooms": ["call", {"foe": 103, "count": 10, "around": 12.0, "words": ["They came up overnight", "He has been watering them"]}]},
 	"goldie": {
 		"bubbles": ["fans", {"count": 11, "every": 0.3, "n": 8, "wide": 2.0, "speed": 9.5, "bolt": 2}],
 		"round": ["rush", {"times": 4, "speed": 27.0, "secs": 0.8, "sides": 5}],
-		"belly": ["hops", {"times": 3, "hang": 1.3, "r": 7.0, "ring": 14, "bolt": 2}],
+		"belly": ["hops", {"times": 3, "hang": 1.4, "r": 7.0, "ring": 14, "bolt": 2}],
 		"gulp": ["reel", {"r": 8.5, "bolt": 2, "words": "She thinks you are food! Swim!"}],
 		"ripples": ["bands", {"times": 5, "mark": 2}],
 		"gravel": ["rain", {"count": 17, "every": 0.21, "bolt": 0, "r": 2.7, "far": 8.0}],
@@ -156,7 +156,7 @@ const MOVES: Dictionary = {
 		"glide": ["rush", {"times": 5, "speed": 33.0, "secs": 0.6, "sides": 4}],
 		"court": ["rings", {"count": 6, "every": 0.55, "n": 24, "speed": 11.0, "bolt": 1, "gaps": 4}],
 		"castling": ["cage", {"times": 4, "mark": 5}],
-		"stamp": ["hops", {"times": 4, "hang": 1.05, "r": 7.2, "ring": 16, "bolt": 1}],
+		"stamp": ["hops", {"times": 4, "hang": 1.45, "r": 7.2, "ring": 16, "bolt": 1}],
 		"pawns": ["call", {"foe": 109, "count": 8, "around": 13.0, "words": ["Pawns, forward", "There are always more of them"]}]},
 	"cow": {
 		"leap": ["hops", {"times": 4, "hang": 1.7, "r": 8.0, "ring": 16, "bolt": 4}],
@@ -172,7 +172,7 @@ const MOVES: Dictionary = {
 		"rows": ["wall", {"times": 5, "mark": 5}],
 		"crosses": ["rain", {"count": 19, "every": 0.18, "bolt": 0, "r": 2.9, "far": 9.0, "stay": 2.0, "mark": 0}],
 		"time": ["spiral", {"count": 50, "every": 0.1, "arms": 4, "speed": 10.0, "bolt": 1}],
-		"pile": ["hops", {"times": 4, "hang": 1.1, "r": 7.4, "ring": 16, "bolt": 0}],
+		"pile": ["hops", {"times": 4, "hang": 1.5, "r": 7.4, "ring": 16, "bolt": 0}],
 		"detention": ["cage", {"times": 4, "mark": 0}],
 		"pencils": ["call", {"foe": 104, "count": 12, "around": 13.0, "words": ["Pencils up", "All of them are sharp"]}]},
 }
@@ -259,7 +259,7 @@ func _rush(_dt: float, to: Vector3, d: Vector3) -> void:
 		if burn <= 0.0:
 			burn = 0.17
 			if p.has("trail"):
-				mark(at, 2.4, 0.45, 3.0, dmg(0.38), p["trail"])
+				mark(at, 2.4, 0.75, 3.0, dmg(0.38), p["trail"])
 			if p.has("sides"):
 				for s: int in [-1, 1]:
 					_throw(at + Vector3(0, 1.0, 0), _dir.cross(Vector3.UP) * s, 8.0, dmg(0.45), p["sides"], 0.38, 3.0)
@@ -342,7 +342,7 @@ func _breath(_dt: float, _to: Vector3, d: Vector3) -> void:
 		for k: int in 7:
 			var a: float = beam_a + turn * k / 6.0
 			for r: int in 2:
-				horde.zone(at + Vector3(sin(a), 0, cos(a)) * (6.0 + r * 7.0), 2.2 + r, 0.95 / PACE, 0.0, 0.0, p["mark"])
+				run.zone(at + Vector3(sin(a), 0, cos(a)) * (6.0 + r * 7.0), 2.2 + r, 0.95 / PACE, 0.0, 0.0, p["mark"])
 	var many: int = _more(p["count"], 0.2)
 	var now: float = beam_a + turn * (n - 1) / many
 	_go(Vector3.ZERO, Vector3(sin(now), 0, cos(now)), 1)
@@ -475,7 +475,8 @@ func _gust(dt: float, _to: Vector3, d: Vector3) -> void:
 	if n == 0:
 		n = 1
 		t = p["secs"]
-		Sfx.play_at("wind", at, 0.8, 5.0)
+		Sfx.play_at("whoosh", at, 0.5, 5.0)
+		Sfx.play_at("steam", at, 0.45, 1.0)
 	_tug(dt, 4.5 + phase)
 	burn -= dt
 	if burn <= 0.0:

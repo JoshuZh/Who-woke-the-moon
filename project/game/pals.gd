@@ -46,7 +46,7 @@ func recount() -> void:
 
 
 func might() -> float:
-	return run.power() * (2.0 if run.sets.has("zoo") else 1.0) * (2.0 if run.pairs.has("family") else 1.0)
+	return run.power() * (2.0 if run.sets.has("zoo") else 1.0) * (2.0 if run.pairs.has("family") else 1.0) * run.piper(3.0)
 
 
 func step(dt: float) -> void:

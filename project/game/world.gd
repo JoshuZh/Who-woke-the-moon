@@ -7,6 +7,9 @@ const CELL: float = 1.5
 const ORG: float = -156.0
 const EDGE: float = 130.0
 const CALM: float = 0.8
+const CHESTS: int = 12
+const CHESTS_NEAR: int = 4
+const GUMBALLS: int = 2
 
 const ADRIFT: PackedStringArray = ["clock", "teapot", "cottage", "bench", "gramophone", "bedlamp", "slipper", "parasol", "hatstand", "rockhorse", "bedpost", "hotbottle", "carousel", "harp", "bigtap", "shelves"]
 
@@ -536,16 +539,16 @@ func _scenery() -> void:
 		var n: String = big[k % big.size()]
 		var s: float = rng.randf_range(0.95, 1.7)
 		var p: Vector3 = place((9.0 if n in ["arch", "ribs", "ruin", "teapot", "curtain", "bigtop", "carousel"] else 5.5) * s * 0.8, 20.0, EDGE - 6.0, 0.86, landmarks)
-		if p != Vector3.INF and not (open_view and _ahead(p)):
+		if p != Vector3.INF and not (open_view and _ahead(p)) and _clear_start(p, 1):
 			_put(n, p, rng.randf() * TAU, s, 0.3 * s)
 	for k: int in 18:
 		var p: Vector3 = place(4.5, 14.0, EDGE - 4.0, 0.85, small)
-		if p != Vector3.INF:
+		if p != Vector3.INF and _clear_start(p, 2):
 			_put(stage["rocks"][0], p, rng.randf() * TAU, rng.randf_range(0.7, 1.35), 0.2)
 	for k: int in 58:
 		var trees: Array = stage["trees"]
 		var p: Vector3 = place(2.2, 12.0, EDGE, 0.8, small)
-		if p != Vector3.INF and not (open_view and _ahead(p)):
+		if p != Vector3.INF and not (open_view and _ahead(p)) and _clear_start(p, 3):
 			_put(trees[rng.randi() % trees.size()], p, rng.randf() * TAU, rng.randf_range(0.75, 1.45), 0.15)
 
 	for k: int in 11 if not stage.has("tall") else 4:
@@ -725,6 +728,14 @@ func _adrift() -> void:
 
 
 
+func _clear_start(p: Vector3, draws: int) -> bool:
+	if Vector2(p.x, p.z - 7.5).length() >= 8.0:
+		return true
+	for k: int in draws:
+		rng.randf()
+	return false
+
+
 func _ahead(p: Vector3) -> bool:
 	return p.z < 0.0 and absf(p.x) < - p.z * 0.45
 
@@ -733,7 +744,7 @@ func _useful() -> void:
 	page_at = place(2.0, 30.0, EDGE - 12.0, 0.9)
 	if page_at == Vector3.INF:
 		page_at = _on(0.0, 14.0)
-	var want: Array = [["bigchest", 3, 3.0], ["shrine", 4, 4.0], ["gumball", 3, 2.5], ["bench", 1, 2.5], ["chest", 18, 2.0], ["trampoline", 13, 3.0], ["stall", 1, 4.5], ["milkbar", 3, 3.0], ["jukebox", 1, 3.0], ["piggybank", 1, 3.0]]
+	var want: Array = [["bigchest", 3, 3.0], ["shrine", 4, 4.0], ["gumball", GUMBALLS, 2.5], ["bench", 1, 2.5], ["chest", CHESTS, 2.0], ["trampoline", 13, 3.0], ["stall", 1, 4.5], ["milkbar", 3, 3.0], ["jukebox", 1, 3.0], ["piggybank", 1, 3.0]]
 	var toys: Array = ["sentry", "tintank", "airmouse", "milkfly"]
 	toys.remove_at(rng.randi() % 4)
 	for t: String in toys:
@@ -745,7 +756,7 @@ func _useful() -> void:
 	for w: Array in want:
 		var same: Array[Vector3] = useful.duplicate() if w[1] == 1 else ([Vector3.ZERO] as Array[Vector3])
 		for k: int in w[1]:
-			var p: Vector3 = place(w[2], 16.0, 58.0 if w[0] == "chest" and k < 5 else EDGE - 10.0, 0.93, same)
+			var p: Vector3 = place(w[2], 16.0, 58.0 if w[0] == "chest" and k < CHESTS_NEAR else EDGE - 10.0, 0.93, same)
 			if p != Vector3.INF:
 				spots.append({"kind": w[0], "at": p, "yaw": rng.randf() * TAU})
 				useful.append(p)
@@ -776,7 +787,7 @@ func _show_groups() -> void:
 		_curtain()
 	for n: String in _groups:
 		var ts: Array = _groups[n]
-		if LAND.has(n) or (stage["big"] as Array).has(n):
+		if LAND.has(n):
 			if not _tris.has(n):
 				_tris[n] = model(n).generate_triangle_mesh()
 			var box: AABB = model(n).get_aabb()
@@ -795,9 +806,113 @@ func _show_groups() -> void:
 			_crowd_of(model(n), parts[c], m, func(_i: int) -> Color: return Color(1, 1, 1, 1) * rng.randf_range(0.92, 1.06))
 	_boulders()
 	_shade()
+	if OS.get_cmdline_user_args().has("--lab"):
+		_cover_setup()
 
 
 const PART: float = 58.0
+
+
+var prop_cover: float = 0.0
+var prop_cover_old: float = 0.0
+var _spheres: Array = []
+static var _covers: PackedFloat32Array = []
+static var _covers_old: PackedFloat32Array = []
+
+
+func _cover_setup() -> void:
+	_spheres.clear()
+	for n: String in _groups:
+		var box: AABB = model(n).get_aabb()
+		for t: Transform3D in _groups[n]:
+			_spheres.append([t * box.get_center(), box.size.length() * 0.5 * t.basis.get_scale().x * 0.6, LAND.has(n)])
+	var tick: = Timer.new()
+	tick.wait_time = 0.5
+	tick.timeout.connect(_cover_tick)
+	add_child(tick)
+	tick.start()
+
+
+func _cover_tick() -> void:
+	var r: Node = get_parent()
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null or r == null or not r.get("hero") is Node3D or not (r.get("hero") as Node3D).is_inside_tree():
+		return
+	var eye: Vector3 = cam.global_position
+	var hero: Vector3 = (r.get("hero") as Node3D).global_position
+	var aims: Array[Vector3] = [hero + Vector3(0, 0.7, 0)]
+	for k: int in 12:
+		aims.append(hero + Vector3(cos(k * TAU / 12.0) * 3.0, 0.6, sin(k * TAU / 12.0) * 3.0))
+	var hit: int = 0
+	var hit_old: int = 0
+	for aim: Vector3 in aims:
+		var b: Vector2i = _blocked(eye, aim, hero)
+		hit += b.x
+		hit_old += b.y
+	_covers.append(hit / 13.0)
+	_covers_old.append(hit_old / 13.0)
+	prop_cover = _p95(_covers)
+	prop_cover_old = _p95(_covers_old)
+
+
+func _p95(a: PackedFloat32Array) -> float:
+	var s: PackedFloat32Array = a.duplicate()
+	s.sort()
+	return snappedf(s[mini(s.size() - 1, int(s.size() * 0.95))], 0.001)
+
+
+func _blocked(eye: Vector3, aim: Vector3, hero: Vector3) -> Vector2i:
+	var l: float = eye.distance_to(aim)
+	if l < 0.01:
+		return Vector2i.ZERO
+	var d: Vector3 = (aim - eye) / l
+	var out: = Vector2i.ZERO
+	for sp: Array in _spheres:
+		var c: Vector3 = sp[0]
+		var rad: float = sp[1]
+		var t: float = (c - eye).dot(d)
+		if t < - rad or t > l + rad:
+			continue
+		var gap: float = (eye + d * clampf(t, 0.0, l) - c).length()
+		if gap >= rad:
+			continue
+		var w: Vector3 = eye + d * maxf(0.0, t - sqrt(maxf(0.0, rad * rad - gap * gap)))
+		if w.distance_to(eye) > l:
+			continue
+		if out.x == 0 and not _cut(w, eye, hero, 2.8 if sp[2] else 3.2):
+			out.x = 1
+		if out.y == 0 and not _cut_old(w, eye, hero, 2.5):
+			out.y = 1
+		if out.x == 1 and out.y == 1:
+			break
+	return out
+
+
+func _cut(w: Vector3, eye: Vector3, hero: Vector3, wide: float) -> bool:
+	var near: float = w.distance_to(eye)
+	if near < 4.0 and 0.5 > 0.15 + 0.85 * clampf((near - 1.4) / 2.6, 0.0, 1.0):
+		return true
+	var to: Vector3 = hero + Vector3(0, 0.7, 0) - eye
+	var far: float = maxf(to.length(), 0.01)
+	var d: Vector3 = to / far
+	var t: float = (w - eye).dot(d)
+	if t > far - 0.6 or w.y < hero.y - 0.3:
+		return false
+	return (w - eye - d * t).length() / (0.45 + wide * clampf(t / far, 0.0, 1.0)) < 1.0
+
+
+func _cut_old(w: Vector3, eye: Vector3, hero: Vector3, wide: float) -> bool:
+	if w.distance_to(eye) < 2.3:
+		return true
+	var to: Vector3 = hero + Vector3(0, 0.95, 0) - eye
+	var far: float = maxf(to.length(), 0.01)
+	var d: Vector3 = to / far
+	var t: float = (w - eye).dot(d)
+	if t > far - 0.75 or w.y < hero.y + 0.45:
+		return false
+	if eye.y + (w.y - eye.y) * far / maxf(t, 0.01) < hero.y + 0.1:
+		return false
+	return (w - eye - d * t).length() / (0.2 + wide * clampf(t / far, 0.0, 1.0)) < 0.93
 
 
 

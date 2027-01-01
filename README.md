@@ -7,7 +7,7 @@
 <p align="center">
   A 3D horde survivor set in a candy-coloured bedtime dream, for one player or up to four friends online.
   <br>
-  <b>Latest version: 3.6.0</b> · Windows · <a href="../../releases/latest">Download</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="docs/building.md">Build from source</a>
+  <b>Latest version: 3.7.0</b> · Windows · <a href="../../releases/latest">Download</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="docs/building.md">Build from source</a>
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@ Above it all hangs the moon. While she dozes, you run free. When she opens her e
 
 ## Download and play
 
-1. Open the [Releases page](../../releases) and download `WhoWokeTheMoon-3.6.0-windows.zip`.
+1. Open the [Releases page](../../releases) and download `WhoWokeTheMoon-3.7.0-windows.zip`.
 2. Unzip it anywhere. Keep all the files in the same folder.
 3. Run `WhoWokeTheMoon.exe`.
 
@@ -81,9 +81,9 @@ A gamepad works too. Every key can be changed in Settings.
 
 Choose **Play with friends** on the title screen and invite friends through Steam. Everyone needs the same version of the game. Up to four players can share one night.
 
-## What’s new in 3.6.0
+## What’s new in 3.7.0
 
-The first night now teaches you as you go, the moon explains herself before she first looks, deaths tell you what hit you, hidden difficulty spikes are gone, and co-op levelling is fixed. See the [changelog](CHANGELOG.md) for the full list.
+Every death now names what hit you, the moon is fairer, heroes are closer in strength, level-ups let you reroll and banish, and you can stop a night and carry on another day. See the [changelog](CHANGELOG.md) for the full list.
 
 <p align="center">
   <img src="docs/images/first-night.jpg" alt="A first-night tip in its own box" width="820">

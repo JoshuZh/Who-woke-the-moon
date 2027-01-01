@@ -53,7 +53,7 @@ func gather() -> void:
 
 
 func might() -> float:
-	return run.power() * (1.0 + 0.05 * run.level + 0.0025 * run.level * run.level)
+	return run.power() * (1.0 + 0.05 * run.level + 0.0025 * run.level * run.level) * run.piper(3.0)
 
 
 func _rate() -> float:

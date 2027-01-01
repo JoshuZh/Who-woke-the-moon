@@ -21,6 +21,9 @@ signal hurried
 signal heard(what: String, n: float)
 signal moon_caught(times: int)
 signal blamed(who: String, n: int)
+signal punched(ms: int)
+signal noted(pic: String, name_: String, what: String)
+signal redealt
 
 
 const RARE_W: PackedFloat32Array = [73.0, 22.4, 4.0, 0.6]
@@ -29,6 +32,28 @@ const GOLD: float = 0.38
 const GOLD_COST: float = 7.5
 const BURNS: float = 0.33
 const BOLTS: int = 6
+const BOSS1_CROWD: float = 0.42
+const BOSS_CROWD: float = 0.45
+const VALLEY_DIP: float = 0.3
+const PEAK_HURT: float = 0.20
+const PEAK_CROWD: int = 27
+const LATE_ELITE: float = 0.025
+const OPEN_BUMP: float = 0.28
+const OPEN_WAVE: int = 12
+const OPEN_WAVE_NAP: int = 6
+const ARRIVE_FLOOR: float = 0.7
+const BURROW_CAP: int = 3
+const BURROW_MOST: int = 7
+const ARRIVE_CALM: float = 75.0
+const BURST_CAP: float = 0.22
+const BURST_WINDOW: float = 1.5
+const LATE_LEVEL: int = 15
+const LATE_GROWTH: float = 0.5
+const EVO_BEHIND: int = 3
+const EVO_BURST: float = 3.0
+const LATE_EVENTS: float = 0.5
+const GATHER: float = 10.0
+const GATHER_UNTIL: float = 120.0
 
 var horde: = Horde.new()
 var world: World
@@ -63,6 +88,7 @@ var movers: Movers
 var moon: Gaze
 var tides: Tides
 var paid: int = 0
+var helped: bool = false
 var _likes: PackedStringArray = []
 var only: String = ""
 var high: float = 0.0
@@ -171,12 +197,14 @@ func start(hero_id: String, lvl: Dictionary, own_perks: Dictionary, own_open: Di
 	perks = own_perks
 	opened = own_open
 	skips = 3 + star("skip") + star("basket")
+	hand_tools()
 	for i: int in Db.FOES.size():
 		horde.define(i, Db.FOES[i])
 	hero = Hero.new()
 	hero.setup(self, Db.hero(hero_id))
 	add_child(hero)
 	hero.died.connect(_dead)
+	warn = Warn.new(self)
 	arms = Arsenal.new()
 	arms.setup(self)
 	add_child(arms)
@@ -234,7 +262,22 @@ func start(hero_id: String, lvl: Dictionary, own_perks: Dictionary, own_open: Di
 	World.warm(["angel", "deal", "gate"] + Array(Db.STAGES).map(func(d: Dictionary) -> String: return "gate_" + str(d["id"])))
 	if not kept.is_empty():
 		Keep.unpack(self, kept)
-	_stage()
+	var mid: bool = kept.get("mid", false)
+	_stage(mid)
+	if mid:
+		stage_time = float(kept["run"].get("stage_time", 0.0))
+		var p: Dictionary = kept.get("place", {})
+		if kept.get("cleared", false):
+			called = true
+			for t: Dictionary in things:
+				if t["kind"] == "gong":
+					t["used"] = true
+					(t["node"] as Node3D).position.y -= 9.0
+			if p.has("gates"):
+				_gates(PackedStringArray(p["gates"]), false, str(p.get("visitor", "")))
+			else:
+				_gates(gates_for(ways_on()))
+		place_restore(p)
 
 
 
@@ -246,7 +289,10 @@ func _second_weapon() -> void:
 
 
 
-func _stage() -> void:
+func _stage(resumed: bool = false) -> void:
+	if resumed and not trail.is_empty() and trail[trail.size() - 1] == Db.STAGES[stage_i]["id"]:
+		trail.remove_at(trail.size() - 1)
+	resuming = resumed
 	if world != null:
 		world.queue_free()
 		remove_child(world)
@@ -309,22 +355,24 @@ func _stage() -> void:
 	night.arrived()
 	if co != null:
 		co.arrived()
-	if savings > 0:
+	if savings > 0 and not resumed:
 		coins += savings
 		say("The pig pays you back: %d coins" % savings)
 		savings = 0
-	_price()
+	if not resumed:
+		_price()
+	_paid_rerolls = 0
 	stage_time = 0.0
 	kills_here = 0
 	boss_time = 0.0
 	_told = false
-	if trail.size() > 0 or loops > 0:
+	if (trail.size() > 0 or loops > 0) and not resumed:
 		if full("regen"):
 			hero.hp = float(stat["hp"])
 		if full("xp") and co == null:
 			pending += 1
 			level += 1
-	if full("coins"):
+	if full("coins") and not resumed:
 		nov.free_left += 1
 	boss_kind = _who()
 	_tip = 5.0 if not trail.has(here()["id"]) and not lesson else -1.0
@@ -336,8 +384,109 @@ func _stage() -> void:
 	_left = Callable()
 	_event = 50.0 if trail.size() > 0 or loops > 0 else 95.0
 	trail.append(Db.STAGES[stage_i]["id"])
+	resuming = false
 	shouted.emit(Db.STAGES[stage_i]["name"], Db.STAGES[stage_i]["line"])
 
+
+
+const LOOT: PackedStringArray = ["chest", "bigchest", "moonchest", "gumball", "shrine", "ware", "stall", "offer", "deal", "angel", "piggybank", "well", "milkbar", "jukebox", "bench", "oddoor", "smallbell", "nightstand"]
+const PLACE_VARS: PackedStringArray = ["kills_here", "boss_time", "hurt_in_boss", "_event", "_told", "_shade_left", "_paid_rerolls", "_slept", "_thin", "_ground_n", "ground_taken", "visitor"]
+var resuming: bool = false
+var boss_fell: float = -99.0
+var banked_pay: int = -1
+var banked_kills: int = 0
+
+
+func can_put_down() -> bool:
+	return boss == null and time - boss_fell >= 3.0
+
+
+func place_pack() -> Dictionary:
+	var list: Array = []
+	for t: Dictionary in things:
+		var e: Dictionary = {"kind": t["kind"], "at": t["at"], "used": bool(t["used"]), "n": int(t["n"])}
+		for k: String in ["item", "holds", "group", "from", "free"]:
+			if t.has(k):
+				e[k] = t[k]
+		if t["kind"] == "shrine" and not _fight.is_empty() and (t["at"] as Vector3).distance_to(_fight["at"]) < 0.5:
+			e["used"] = false
+		list.append(e)
+	var d: Dictionary = {"things": list, "free_left": nov.free_left, "bells": night.bells, "charge": moon.charge, "lit": vow.lit}
+	for k: String in PLACE_VARS:
+		d[k] = get(k)
+	if called and boss == null:
+		d["gates"] = Array(gates_list)
+	return d
+
+
+func place_restore(p: Dictionary) -> void:
+	for k: String in PLACE_VARS:
+		if p.has(k):
+			set(k, p[k])
+	if p.has("free_left"):
+		nov.free_left = int(p["free_left"])
+	if p.has("bells"):
+		night.bells = int(p["bells"])
+	if p.has("charge"):
+		moon.charge = float(p["charge"])
+	if p.has("lit"):
+		vow.lit = int(p["lit"])
+	var old: Array = p.get("things", [])
+	var taken: Dictionary = {}
+	for t: Dictionary in things.duplicate():
+		var hit: int = -1
+		for i: int in old.size():
+			var e: Dictionary = old[i]
+			if not taken.has(i) and str(e["kind"]) == str(t["kind"]) and Vector2(e["at"].x - t["at"].x, e["at"].z - t["at"].z).length() < 0.6:
+				hit = i
+				break
+		if hit >= 0:
+			taken[hit] = true
+			_put_back(t, old[hit])
+		elif LOOT.has(str(t["kind"])):
+			_put_back(t, {"used": true, "n": 4})
+	for i: int in old.size():
+		var e: Dictionary = old[i]
+		if taken.has(i) or bool(e["used"]):
+			continue
+		if e["kind"] == "offer":
+			_offer_at(e["at"], str(e["item"]), int(e["group"]), str(e["from"]))
+		elif e["kind"] == "chest":
+			var c: Dictionary = _thing("chest", e["at"], atan2(- e["at"].x, - e["at"].z))
+			if e.has("free"):
+				c["free"] = true
+
+
+func _put_back(t: Dictionary, e: Dictionary) -> void:
+	var kind: String = t["kind"]
+	t["n"] = int(e.get("n", 0))
+	if kind == "ware" and e.has("item") and str(e["item"]) != str(t["item"]):
+		var was: Node3D = t["node"]
+		var mi: MeshInstance3D = World.single("i_" + str(e["item"]))
+		mi.transform = was.transform
+		(mi.material_override as ShaderMaterial).set_shader_parameter("bounce", 0.0)
+		add_child(mi)
+		was.queue_free()
+		t["node"] = mi
+		t["item"] = str(e["item"])
+	if kind == "nightstand" and e.has("holds") and str(e["holds"]) != str(t.get("holds", "")) and not bool(e["used"]):
+		_lay(t, str(e["holds"]))
+	if not bool(e["used"]) or t["used"]:
+		return
+	t["used"] = true
+	match kind:
+		"chest", "bigchest", "moonchest":
+			((t["node"] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("pose", Vector4(1.05, 0, 0.99 * 3.99, 0))
+		"oddoor":
+			(t["node"] as Node3D).scale = Vector3(1, 0.02, 1)
+		"nightstand":
+			if t.has("toy"):
+				(t["toy"] as Node).queue_free()
+				t.erase("toy")
+		"gong", "shrine", "gumball", "milkbar", "well", "jukebox", "piggybank", "bench", "smallbell", "stall", "gate", "trampoline", "moonspring", "hamper":
+			pass
+		_:
+			(t["node"] as Node3D).visible = false
 
 
 func _who() -> int:
@@ -444,10 +593,26 @@ func next_stage(id: String = "") -> void:
 
 
 
+var _rims: Array[ShaderMaterial] = []
+var _boss_rims: Array[ShaderMaterial] = []
+var _nm: ShaderMaterial
+
+
+func tune_layers() -> void:
+	var on: float = 1.0 if Options.get_value("rim") else 0.0
+	for m: ShaderMaterial in _rims:
+		m.set_shader_parameter("foe_rim", on * (1.4 if _boss_rims.has(m) else 1.0))
+	if _nm != null:
+		_nm.set_shader_parameter("grow", Options.NUM_SIZES[clampi(int(Options.get_value("numsize")), 0, Options.NUM_SIZES.size() - 1)])
+		_nm.set_shader_parameter("few", bool(Options.get_value("numfew")))
+
+
 func _layers() -> void:
 	for d: Node in _discs:
 		d.queue_free()
 	_discs.clear()
+	_rims.clear()
+	_boss_rims.clear()
 	for i: int in Db.FOES.size():
 		if Db.FOES[i]["id"] in ["moon", "sun"]:
 			continue
@@ -455,6 +620,9 @@ func _layers() -> void:
 		m.set_shader_parameter("bounce", Db.FOES[i].get("bounce", 0.06))
 		m.set_shader_parameter("rolls", Db.FOES[i]["move"] == Db.Mv.ROLLER and not Db.FOES[i].has("slides"))
 		m.set_shader_parameter("swing", 0.55 if Db.FOES[i]["move"] == Db.Mv.BOSS else 0.75)
+		_rims.append(m)
+		if Db.FOES[i]["move"] == Db.Mv.BOSS:
+			_boss_rims.append(m)
 		var few: Mesh = World.low(Db.FOES[i]["id"])
 		_layer(1100 + i, World.model(Db.FOES[i]["id"]) if few == null or Db.FOES[i]["move"] == Db.Mv.BOSS or not Options.get_value("light") else few, m, few == null)
 		_layer(1300 + i, few, m, false)
@@ -499,6 +667,8 @@ func _layers() -> void:
 	nm.shader = preload("res://art/number.gdshader")
 	nm.set_shader_parameter("digits", preload("res://art/digits.png"))
 	nm.render_priority = 5
+	_nm = nm
+	tune_layers()
 	_layer(500, quad if Options.get_value("numbers") else null, nm, false)
 	var z: ShaderMaterial = Fx.flat_material(world, 0)
 	z.set_shader_parameter("one", false)
@@ -593,7 +763,7 @@ func foe_dmg() -> float:
 	return bite() * (1.0 + 0.15 * ease_) * (lerpf(0.78, 1.0, clampf(time / 300.0, 0.0, 1.0)) if float(level_def["dmg"]) > 1.1 else 1.0)
 
 func bite() -> float:
-	return (0.8 + minutes() * 0.085) * float(level_def["dmg"]) * (1.0 + loops * 0.5) * steep(0.21) * rouse(0.1) * night.rule("dmg")
+	return (0.8 + minutes() * 0.085) * float(level_def["dmg"]) * (1.0 + loops * 0.5) * steep(0.21) * rouse(0.1) * night.rule("dmg") * (float(level_def.get("first", 1.0)) if deep() == 0 and loops == 0 else 1.0)
 
 
 
@@ -607,7 +777,7 @@ func power() -> float:
 		p *= 1.0 + stat["hp"] / 1500.0
 	if star("beam") > 0 and moonlit > 0.0:
 		p *= 1.3
-	return p * odd.power() * vow.power() * gadget.power() * quirk.power() * nov.power() if nov != null else p
+	return p * odd.power() * vow.power() * gadget.power() * quirk.power() * nov.power() * _key_power() if nov != null else p
 
 
 
@@ -686,8 +856,8 @@ func recount() -> void:
 	var odds: Callable = func(id: String) -> float: return Db.odds(id, much(id))
 	var held: bool = tides != null and tides.held()
 	horde.set_mods({"crit": s["crit"], "critmul": s["critmul"], "burn": minf(0.9, 0.04 * star("heat") + (1.0 - pow(0.92, n.call("matches"))) * (3.0 if held else 1.0) + (0.15 if pairs.has("movie") else 0.0)), "burn_dps": 9.0 * s["dmg"], "chill": minf(0.9, 0.04 * star("ice") + odds.call("lolly") * (2.0 if held else 1.0) + (0.15 if pairs.has("freeze") else 0.0)), "stun": (0.08 if pairs.has("stage") else 0.0),
-		"spark": 0.04 * star("bolt") + odds.call("jumper"), "spark_mul": 0.6, "spark_n": 3 + n.call("jumper") / 2 + (3 if pairs.has("freeze") else 0), "boom": 0.1 * star("bang") + odds.call("popcorn"), "boom_mul": (1.0 + 0.3 * n.call("popcorn")) * (2.0 if pairs.has("movie") else 1.0),
-		"shot_home": 1.0 if held and n.call("fridge") > 0 else 1.0 - pow(0.5, n.call("fridge")), "shot_bounce": star("loop") + n.call("superball") + (2 if pairs.has("pinball") else 0), "shot_grow": 0.55 * n.call("yeast"), "shot_boom": minf(0.9, odds.call("pepper") * (2.0 if pairs.has("lava") else 1.0) * (2.0 if held else 1.0)),
+		"spark": 0.04 * star("bolt") + odds.call("jumper"), "spark_mul": 0.6, "spark_n": 3 + n.call("jumper") / 2 + (3 if pairs.has("freeze") else 0), "boom": 1.0 if items.has("chainreaction") else 0.1 * star("bang") + odds.call("popcorn"), "boom_mul": (1.0 + 0.3 * n.call("popcorn")) * (2.0 if pairs.has("movie") else 1.0),
+		"shot_home": 1.0 if items.has("ricochet") or held and n.call("fridge") > 0 else 1.0 - pow(0.5, n.call("fridge")), "shot_bounce": star("loop") + n.call("superball") + (2 if pairs.has("pinball") else 0) + (3 if items.has("ricochet") else 0), "shot_grow": 0.55 * n.call("yeast"), "shot_boom": minf(0.9, odds.call("pepper") * (2.0 if pairs.has("lava") else 1.0) * (2.0 if held else 1.0)),
 		"fresh": 0.4 * star("scare"), "skewer": minf(1.0, 0.35 * n.call("cocktail")), "boss": s["boss"], "execute": minf(0.25, 0.03 * star("boo") + 0.1 * n.call("vinyl")), "coin": 0.15 * WORTH, "coin_mul": s["coins"], "heart": 0.0012, "fork": minf(0.95, 0.12 * star("swarm") + odds.call("prism") * (3.0 if held else 1.0) * (2.0 if pairs.has("salad") else 1.0)), "magnet": s["magnet"] * (2.6 if gate.has("node") and boss == null else 1.0), "knock": s["knock"]})
 	if pals != null:
 		pals.recount()
@@ -735,8 +905,9 @@ func much(id: String) -> int:
 
 
 func worth(id: String) -> float:
-	var n: float = much(id)
-	return n if n <= 2.0 else 2.0 + (n - 2.0) * 0.35
+	var n: float = float(items.get(id, 0))
+	var w: float = n if n <= 2.0 else 2.0 + (n - 2.0) * 0.35
+	return w * (2.0 if n > 0 and fits(id) else 1.0)
 
 
 func has(id: String) -> bool:
@@ -751,7 +922,7 @@ func _together(s: Dictionary) -> void:
 			pairs.erase(p["id"])
 			continue
 		if not pairs.has(p["id"]):
-			pairs[p["id"]] = true
+			pairs[p["id"]] = p
 			paired.emit.call_deferred(p)
 		for k: String in p.get("add", {}):
 			s[k] += float(p["add"][k])
@@ -759,6 +930,10 @@ func _together(s: Dictionary) -> void:
 			var g: Dictionary = gifts.get(p["b"], {})
 			for k: String in p["w"]:
 				g[k] = float(g.get(k, 0.0)) + float(p["w"][k]) if k == "count" else float(g.get(k, 1.0)) * float(p["w"][k])
+			gifts[p["b"]] = g
+		if p.has("do"):
+			var g: Dictionary = gifts.get(p["b"], {})
+			g["do_" + str(p["do"])] = 1.0
 			gifts[p["b"]] = g
 	for id: String in Db.SETS:
 		var d: Dictionary = Db.SETS[id]
@@ -786,7 +961,7 @@ func crowded() -> bool:
 
 
 func hurry() -> float:
-	return 1.0 + (0.28 * much("kazoo") if _kazoo > 0.0 else 0.0) + (0.5 if tune > 0.0 else 0.0) + (0.18 * much("restless") if items.has("restless") and hero.v_flat() > stat["speed"] * 1.12 else 0.0) + Hero.FLOW * hero.flow + quirk.hurry() + (0.3 if _encore > 0.0 else 0.0)
+	return 1.0 + (0.28 * much("kazoo") if _kazoo > 0.0 else 0.0) + (0.5 if tune > 0.0 else 0.0) + (0.18 * much("restless") if items.has("restless") and hero.v_flat() > stat["speed"] * 1.12 else 0.0) + Hero.FLOW * hero.flow + quirk.hurry() + (0.3 if _encore > 0.0 else 0.0) + (0.4 if nov != null and nov._brew > 0.0 else 0.0)
 
 
 
@@ -796,11 +971,12 @@ func step(dt: float, input: Dictionary) -> void:
 		return
 	time += dt
 	stage_time += dt
+	_threat_tick()
 	if moods() > _woke:
 		_woke = moods()
 		if hero.alive and not over:
 			stirred.emit()
-			say("The moon is %s. Its dreams hit harder" % mood_name().to_lower())
+			say("The moon is %s. Her dreams hit harder" % mood_name().to_lower())
 			Sfx.play("gong", 0.75, -8.0)
 	whee -= dt
 	_encore -= dt
@@ -869,6 +1045,7 @@ func step(dt: float, input: Dictionary) -> void:
 	_things(dt, bool(input["use_now"]) and hero.alive)
 	horde.step(dt)
 	_events()
+	warn.step(dt)
 	_gather()
 	if co != null:
 		co.step(dt)
@@ -891,13 +1068,31 @@ func _heights(dt: float) -> void:
 	hero.gravity = float(here().get("gravity", 1.0)) * night.rule("gravity") * (0.66 if near else 1.0)
 
 
+var _bursts: Array = []
+var burst_capped: float = 0.0
+
+func _burst_room(d: float) -> float:
+	_bursts = _bursts.filter(func(b: Array) -> bool: return time - float(b[0]) < BURST_WINDOW)
+	var used: float = 0.0
+	for b: Array in _bursts:
+		used += float(b[1])
+	var out: float = clampf(BURST_CAP * float(stat["hp"]) - used, d * 0.25, d)
+	_bursts.append([time, out])
+	burst_capped += d - out
+	return out
+
+
 func _events() -> void:
 	var close: Array[Array] = []
 	for e: Array in horde.take_events():
 		match str(e[0]):
 			"hurt":
-				_blame(int(e[4]))
-				hero.hurt(e[2], int(e[4]) % 16, e[1])
+				var code: int = int(e[4])
+				var d: float = float(e[2])
+				if code % 16 == 2 and code >> 4 == 0 and boss == null:
+					d = _burst_room(d)
+				_blame(_owned(code, e[1], float(e[2])))
+				hero.hurt(d, code % 16, e[1])
 			"die": _died(e)
 			"spark": fx.path(e[1], Color("fff6ea"), 0.35)
 			"shotblast":
@@ -914,12 +1109,6 @@ func _events() -> void:
 						hero.grounded = false
 						hero.jumps_left = int(stat["jumps"])
 						hero.safe = maxf(hero.safe, 0.3)
-			"blast":
-				fx.ring(e[1], e[2], Color("ff5a4a"), 0.4, false)
-				horde.burst(e[1], 2, 14, 10.0, Color("ff8a4a"), 0.32, 0.5)
-				horde.burst(e[1], 0, 6, 5.0, Color(1, 0.85, 0.8, 0.85), e[2] * 0.4, 0.5)
-				Sfx.play_at("bang", e[1], randf_range(0.7, 0.85), -3.0)
-				shake(clampf(0.5 - hero.pos.distance_to(e[1]) * 0.03, 0.0, 0.4))
 			"boom":
 				fx.ring(e[1], e[2], Color("ffe08a"), 0.3, false)
 				Sfx.busy("pop", randf_range(0.6, 0.8), -5.0, e[1])
@@ -940,7 +1129,11 @@ func _events() -> void:
 			"topple":
 				Sfx.play_at("boing", e[1], 0.55, -2.0)
 			"rush": _warn_rush(e[1], e[2], e[3], int(e[4]) / 100 * 0.01 * 2.2, int(e[4]) % 100 * 0.01)
-			"fuse": Sfx.play_at("fuse", e[1], randf_range(0.95, 1.05), -4.0)
+			"fuse":
+				_fused(e[1])
+				warn.fuse(e[1])
+				Sfx.play_at("fuse", e[1], randf_range(0.95, 1.05), -4.0)
+				note_threat({"shape": "disc", "p": e[1], "r": 3.5, "fire": time + 0.9, "until": time + 1.0, "hurts": 0.0, "kind": 0, "loud": true, "src": "fuse"})
 			"land":
 				if boss != null:
 					boss.landed(e[1])
@@ -957,9 +1150,63 @@ func _events() -> void:
 
 var _heap: float = 0.0
 var _heap_at: float = 0.0
+const CHAIN_GAP: float = 1.6
+const PUNCH_GAP: float = 2.0
+var chain: int = 0
+var best_chain: int = 0
+var chained: int = 0
+var chained_at: float = -9.0
+var miles: int = 0
+var _chain_at: float = -9.0
+var _next_mile: int = 25
+var punch_tail: float = 0.0
+var _punch_at: float = -99.0
+
+
+func punch(ms: int, tail: float = 0.0) -> void:
+	if tail <= 0.0 and (time - _punch_at < PUNCH_GAP or boss != null and boss.hp() < 0.12):
+		return
+	_punch_at = time
+	punch_tail = tail
+	punched.emit(ms)
+	punch_tail = 0.0
+
+
+func _mile(n: int) -> void:
+	var step_: int = 0
+	while 25 << (step_ + 1) <= n:
+		step_ += 1
+	miles += 1
+	chained = n
+	chained_at = time
+	hero.flow = minf(1.0, hero.flow + 0.08)
+	Sfx.play("star", Sfx.tuned(mini(step_, 10)), -7.0)
 var _scraps: float = 0.0
+const KILL_FLOW: float = 0.008
+const KILL_FLOW_MOST: float = 0.08
+var _kf_at: float = -INF
+var _kf: float = 0.0
+var kill_flow: float = 0.0
+
 func _died(e: Array) -> void:
 	kills += 1
+	if time - _kf_at >= 1.0:
+		_kf_at = time
+		_kf = 0.0
+	if _kf < KILL_FLOW_MOST and hero.alive and hero.speed_now > float(stat["speed"]):
+		var was: float = hero.flow
+		hero.flow = minf(1.0, hero.flow + KILL_FLOW)
+		_kf += KILL_FLOW
+		kill_flow += hero.flow - was
+	if time - _chain_at > CHAIN_GAP:
+		chain = 0
+		_next_mile = 25
+	chain += 1
+	_chain_at = time
+	best_chain = maxi(best_chain, chain)
+	if chain >= _next_mile:
+		_mile(_next_mile)
+		_next_mile *= 2
 	kills_here += 1
 	kills_minute += 1
 	if items.has("leftover") and kills % 30 == 0 and time >= _scraps:
@@ -971,13 +1218,7 @@ func _died(e: Array) -> void:
 	var code: int = int(e[3])
 	if kills_minute == 200 and _minute < 60.0:
 		heard.emit("kills_minute", 200)
-	_heap = _heap * exp(- (time - _heap_at) / 0.22) + 1.0
-	_heap_at = time
-	if _heap > 9.0:
-		_heap = -6.0
-		Sfx.busy("crunch", randf_range(0.92, 1.08), -3.0, e[1])
-	else:
-		Sfx.busy("pop", randf_range(0.8, 1.3), -8.0, e[1])
+	Sfx.kill(e[1])
 	if code >= 100 and boss != null and not horde.foe_alive(boss.id) and (co == null or co.host):
 		_boss_down(e[1])
 
@@ -992,7 +1233,11 @@ func _gather() -> void:
 			g[k] *= worth_
 		if was < 40.0 and _thin >= 40.0:
 			say("Hardly any stars left in here. Time to go")
-	var stars: float = (g[0] + g[1] + g[2]) * WORTH
+	var placed: int = trail.size() + loops * 1000
+	if placed != _growth_place:
+		growth = growth or _growth_place >= 0
+		_growth_place = placed
+	var stars: float = (g[0] + g[1] + g[2]) * WORTH * (2.0 if growth else 1.0)
 	if stars > 0.0:
 		if co == null:
 			xp += stars * stat["xp"]
@@ -1043,8 +1288,13 @@ func reel_in() -> float:
 	return (g[0] + g[1] + g[2]) * float(stat["xp"])
 
 
+var growth: bool = false
+var _growth_place: int = -1
 func _leveled() -> void:
 	level += 1
+	growth = level == LEAP
+	if growth:
+		say("Lucky! Your next cards count twice, and stars give double until you level up")
 	pending += 1
 	heard.emit("level", level)
 	var wide: float = 11.0 if star("spout") > 0 else 5.5
@@ -1057,28 +1307,108 @@ func _leveled() -> void:
 
 
 
-func more_cards() -> void:
-	_cards()
+func more_cards(quiet: bool = false) -> void:
+	_cards(quiet)
 
 
 const BREATHER: float = 20.0
 var _picked: float = -99.0
 var _fanfare: int = 10
+var rerolls_left: int = 0
+var banishes_left: int = 0
+var rerolls: int = 0
+var paid_rerolls: int = 0
+var banishes: int = 0
+var _paid_rerolls: int = 0
+var banished: Dictionary = {}
+var deals_n: int = 0
+var merged_pages: int = 0
+var _visit: bool = false
+var _tools: int = -1
 
-func _cards() -> void:
+func _cards(quiet: bool = false) -> void:
+	if pending <= 0:
+		_visit = false
 	if pending > 0 and offers.is_empty() and boss != null and co == null and time - _picked < BREATHER:
+		return
+	if pending == 1 and offers.is_empty() and co == null and loops == 0 and deep() == 0 and time < GATHER_UNTIL and time - _picked < GATHER:
 		return
 	if pending > 0 and offers.is_empty() and (hero.alive or co != null) and _bye <= 0.0:
 		_deal()
 		if offers.is_empty():
 			_no_cards()
 		else:
+			deals_n += 1
+			if not _visit:
+				_visit = true
+				merged_pages += int(pending >= 2)
+			if quiet:
+				return
 			if level >= _fanfare:
 				_fanfare = (level / 10 + 1) * 10
 				Sfx.play("levelup", Sfx.tuned(), -2.0)
 			else:
 				Sfx.play("level", Sfx.tuned(), -3.0)
 			offers_ready.emit()
+
+
+func hand_tools() -> void:
+	rerolls_left = 2 + star("redeal")
+	banishes_left = 1 + star("f_banish")
+
+
+func tools_shown() -> bool:
+	if _tools < 0:
+		var m: Node = get_parent()
+		var runs: int = int(m.get("progress").runs) if m != null and m.get("progress") != null else 1
+		var a: PackedStringArray = OS.get_cmdline_user_args()
+		_tools = int(not (runs == 0 and (not a.has("--autopilot") or a.has("--early"))))
+	return _tools == 1 and not lesson
+
+
+func reroll_price() -> int:
+	return maxi(4, int(chest_price() * 0.4 * pow(1.6, _paid_rerolls)))
+
+
+func can_reroll() -> bool:
+	return tools_shown() and not offers.is_empty() and (rerolls_left > 0 or coins >= reroll_price())
+
+
+func reroll() -> bool:
+	if not can_reroll():
+		return false
+	if rerolls_left > 0:
+		rerolls_left -= 1
+	else:
+		coins -= reroll_price()
+		_paid_rerolls += 1
+		paid_rerolls += 1
+	rerolls += 1
+	_deal()
+	return true
+
+
+func can_banish(i: int) -> bool:
+	return tools_shown() and banishes_left > 0 and i >= 0 and i < offers.size() and str(offers[i]["kind"]) != "evolve"
+
+
+func _ban_key(o: Dictionary) -> String:
+	return str({"weapon": "w:", "new": "w:", "charm": "c:", "knack": "k:", "habit": "i:", "item": "i:"}.get(str(o["kind"]), "?:")) + str(o["id"])
+
+
+func banish(i: int) -> bool:
+	if not can_banish(i):
+		return false
+	banished[_ban_key(offers[i])] = true
+	banishes_left -= 1
+	banishes += 1
+	var shown: Array = offers.map(func(x: Dictionary) -> String: return _ban_key(x))
+	var bag: Array = _bag().filter(func(b: Array) -> bool: return not shown.has(_ban_key({"kind": b[1], "id": b[2]})))
+	offers.remove_at(i)
+	if not bag.is_empty():
+		var b: Array = _one(bag)
+		offers.insert(i, _card(b[1], b[2]))
+	return true
 
 
 
@@ -1114,7 +1444,7 @@ func rise(r: int) -> float:
 
 
 func can_have(d: Dictionary) -> bool:
-	return not d.has("toy") and not d.has("trick") and (not d.has("dare") or opened.has(d["dare"]))
+	return not d.has("toy") and not d.has("trick") and (not d.has("dare") or opened.has(d["dare"])) and not banished.has("i:" + str(d["id"]))
 
 
 
@@ -1139,40 +1469,94 @@ func _deal() -> void:
 	for w: Dictionary in arms.slots:
 		if not w["evo"] and w["level"] >= 7 and has_charm(w["def"]["charm"]):
 			offers.append({"kind": "evolve", "id": w["id"], "rarity": 3, "name": w["def"]["evo"], "lines": [w["def"]["evo_what"], _evo_line(w["id"]) + ". Your other weapons gain a level"], "tag": "ALL NEW"})
+	_draw(_bag())
+	_turn_card()
+
+
+func _bag() -> Array:
 	var bag: Array = []
 	for w: Dictionary in arms.slots:
-		if w["level"] < 40:
+		if w["level"] < 40 and not banished.has("w:" + str(w["id"])):
 			bag.append([3.0, "weapon", w["id"]])
 	for c: Dictionary in charms:
-		if c["level"] < 25:
+		if c["level"] < 25 and not banished.has("c:" + str(c["id"])):
 			bag.append([2.2, "charm", c["id"]])
 	if arms.slots.size() < night.arms():
 		for d: Dictionary in Db.WEAPONS:
-			if arms.find(d["id"]).is_empty() and can_have(d) and Edition.has_weapon(d["id"]):
+			if arms.find(d["id"]).is_empty() and can_have(d) and Edition.has_weapon(d["id"]) and not banished.has("w:" + str(d["id"])):
 				bag.append([(2.8 if arms.slots.size() < 2 else 2.0) * seldom(d["r"]), "weapon", d["id"]])
 	if charms.size() < 4:
 		for d: Dictionary in Db.CHARMS:
-			if not has_charm(d["id"]) and can_have(d):
+			if not has_charm(d["id"]) and can_have(d) and not banished.has("c:" + str(d["id"])):
 				var fits: bool = arms.slots.any(func(w: Dictionary) -> bool: return w["def"]["charm"] == d["id"])
 				bag.append([(1.8 if fits else 0.7) * seldom(d["r"]), "charm", d["id"]])
-	var able: Array = arms.slots.filter(Knacks.ready_for)
+	var able: Array = arms.slots.filter(func(w: Dictionary) -> bool: return Knacks.ready_for(w) and not banished.has("k:" + str(w["id"])))
 	if not able.is_empty():
 		var who_: Dictionary = able[rng.randi() % able.size()]
 		bag.append([2.4, "knack", who_["id"]])
 	var habit: String = _habit()
-	if not habit.is_empty() and level > 2:
+	if banished.has("i:" + habit):
+		habit = _habit()
+	if not habit.is_empty() and level > 2 and not banished.has("i:" + habit):
 		bag.append([1.9, "habit", habit])
+	return bag
+
+
+func _one(bag: Array) -> Array:
+	var sum: float = 0.0
+	for b: Array in bag:
+		sum += b[0]
+	var x: float = rng.randf() * sum
+	for b: Array in bag:
+		x -= b[0]
+		if x <= 0.0:
+			return b
+	return bag[-1]
+
+
+func _draw(bag: Array) -> void:
+	var twin: bool = false
 	while offers.size() < hand() and not bag.is_empty():
-		var sum: float = 0.0
-		for b: Array in bag:
-			sum += b[0]
-		var x: float = rng.randf() * sum
-		for b: Array in bag:
-			x -= b[0]
-			if x <= 0.0:
-				bag.erase(b)
-				offers.append(_card(b[1], b[2]))
-				break
+		var b: Array = _one(bag)
+		var again: Array = offers.filter(func(o: Dictionary) -> bool: return o["kind"] == "weapon" and o["id"] == b[2])
+		if b[1] == "weapon" and arms.find(b[2]).size() > 0 and again.is_empty() and not twin:
+			b[0] *= 0.5
+		else:
+			bag.erase(b)
+		if not again.is_empty():
+			twin = true
+			offers.append(_card(b[1], b[2], (again[0]["ups"] as Array).map(func(u: Array) -> String: return u[0])))
+		else:
+			offers.append(_card(b[1], b[2]))
+		if twin:
+			for k: Array in bag.filter(func(k: Array) -> bool: return k[1] == "weapon" and offers.any(func(o: Dictionary) -> bool: return o["id"] == k[2])):
+				bag.erase(k)
+
+
+func _full() -> bool:
+	return arms.slots.size() >= night.arms() and charms.size() >= 4
+
+
+func _turn_card() -> void:
+	if not _full() or offers.is_empty() or offers.any(func(o: Dictionary) -> bool: return str(o["kind"]) in ["evolve", "knack", "habit", "item", "new"]):
+		return
+	var at: int = -1
+	for i: int in offers.size():
+		if str(offers[i]["kind"]) in ["weapon", "charm"]:
+			at = i
+	if at < 0:
+		return
+	var able: Array = arms.slots.filter(func(w: Dictionary) -> bool: return Knacks.ready_for(w) and not banished.has("k:" + str(w["id"])))
+	if not able.is_empty():
+		offers[at] = _card("knack", able[rng.randi() % able.size()]["id"])
+		return
+	var habit: String = _habit()
+	if not habit.is_empty() and not banished.has("i:" + habit) and only.is_empty():
+		offers[at] = _card("habit", habit)
+		return
+	var it: String = random_item(1)
+	if not it.is_empty() and it != "stamp" and not banished.has("i:" + it):
+		offers[at] = _card("item", it)
 
 
 
@@ -1201,7 +1585,10 @@ func _strides() -> int:
 	return 2 if level >= LEAP else 1
 
 
-func _card(kind: String, id: String) -> Dictionary:
+func _card(kind: String, id: String, avoid: Array = []) -> Dictionary:
+	if kind == "item":
+		var it: Dictionary = Db.item(id)
+		return {"kind": kind, "id": id, "rarity": mini(int(it["r"]), 3), "name": it["name"], "lines": [words_of(id, true)], "tag": "AN ITEM FROM UNDER THE PILLOW"}
 	if kind == "knack":
 		var on: Dictionary = arms.find(id)
 		var k: Dictionary = Knacks.named(Knacks.pick(on, rng))
@@ -1226,23 +1613,61 @@ func _card(kind: String, id: String) -> Dictionary:
 		var from: int = 1 + _behind(0) + 2 * star("wheel")
 		return {"kind": "new", "id": id, "rarity": r, "name": def["name"], "lines": [def["what"], arms.words(id, from)], "tag": "NEW WEAPON" if from < 2 else "NEW WEAPON, LEVEL %d" % from, "from": from}
 	var by: int = _strides() + _behind(int(w["level"]))
-	var ups: Array = (def["up"] as Array).filter(func(u: Array) -> bool: return u[0] != "count" or w["s"]["count"] < 9.0 and rng.randf() < 0.36 + 0.06 * r)
+	var late: bool = int(w["level"]) >= LATE_LEVEL
+	var base: Array = (def["up"] as Array).map(func(u: Array) -> Array: return [u[0], float(u[1]) * LATE_GROWTH, u[2], u[3]] if late and u[0] == "dmg" else u)
+	var all: Array = base.filter(func(u: Array) -> bool: return u[0] != "count" or w["s"]["count"] < 9.0 and rng.randf() < 0.36 + 0.06 * r)
 	var got: Array = []
 	var lines: PackedStringArray = []
-	for k: int in 2:
-		var u: Array = ups.pop_at(rng.randi() % ups.size())
-		var whole: bool = u[2] == "+"
-		var v: float = float(u[1]) * (1.0 if whole else [1.0, 1.05, 1.15, 1.25][r])
-		got.append([u[0], v, u[2]])
-		if not whole and by > 1:
-			v = pow(1.0 + v, by) - 1.0
-			got[-1][1] = v
-		lines.append("+%d %s" % [int(v), u[3]] if whole else "+%d%% %s" % [roundi(v * 100), u[3]])
-		if whole and by < 2:
+	var pct: PackedStringArray = []
+	for tries: int in 6:
+		var ups: Array = all.duplicate()
+		got = []
+		lines = []
+		pct = []
+		for k: int in 2:
+			if ups.is_empty():
+				break
+			var u: Array = ups.pop_at(rng.randi() % ups.size())
+			var whole: bool = u[2] == "+"
+			var v: float = float(u[1]) * (1.0 if whole else [1.0, 1.05, 1.15, 1.25][r])
+			if not whole and by > 1:
+				v = pow(1.0 + v, by) - 1.0
+			got.append([u[0], v, u[2]])
+			lines.append(_stat_line(w, u, v))
+			pct.append("+%d %s" % [int(v), str(u[3]).to_upper()] if whole else "+%d%% %s" % [roundi(v * 100), str(u[3]).to_upper()])
+			if whole and by < 2:
+				break
+		var used: Array = got.map(func(g: Array) -> String: return g[0])
+		if avoid.is_empty() or used.any(func(x: String) -> bool: return not avoid.has(x)):
 			break
 	if not w["evo"] and int(w["level"]) < 7 and int(w["level"]) + by >= 7:
 		lines.append("Ready to become %s" % def["evo"] if has_charm(def["charm"]) else "Level 7: with %s it becomes %s" % [Db.charm(def["charm"])["name"], def["evo"]])
-	return {"kind": kind, "id": id, "rarity": r, "name": def["evo"] if w["evo"] else def["name"], "lines": lines, "ups": got, "by": by, "tag": "LEVEL %d" % (int(w["level"]) + by) if by <= _strides() else "LEVEL %d, CATCHING UP" % (int(w["level"]) + by)}
+	return {"kind": kind, "id": id, "rarity": r, "name": def["evo"] if w["evo"] else def["name"], "lines": lines, "ups": got, "by": by, "tag": ("LEVEL %d" % (int(w["level"]) + by) if by <= _strides() else "LEVEL %d, CATCHING UP" % (int(w["level"]) + by)) + " · " + ", ".join(pct)}
+
+
+func _stat_line(w: Dictionary, u: Array, v: float) -> String:
+	var k: String = str(u[0])
+	var op: String = str(u[2])
+	var was: float = float(w["s"].get(k, 0.0))
+	var now: float = was + v if op == "+" else was * (1.0 + v) if op == "x" else was / (1.0 + v)
+	match k:
+		"dmg":
+			var d: float = arms.dmg(w)
+			return "Damage %d → %d" % [roundi(d), roundi(d * now / maxf(0.001, was))]
+		"cd":
+			var per: float = float(stat["haste"]) * hurry()
+			return "Every %.1f s → %.1f s" % [was / per, now / per]
+		"size":
+			var z: float = arms.size(w)
+			return "%s %.1f m → %.1f m" % ["Size" if str(u[3]) == "size" else str(u[3]).capitalize(), z, z * now / maxf(0.001, was)]
+		"count":
+			var c: int = int(was) + int(stat["count"])
+			return "%d → %d %ss" % [c, c + int(v), u[3]]
+		"pierce":
+			return "%s %d → %d" % [str(u[3]).capitalize(), int(was), int(now)]
+		"life":
+			return "Lasts %.1f s → %.1f s" % [was * float(stat.get("dur", 1.0)), now * float(stat.get("dur", 1.0))]
+	return "+%d %s" % [int(v), u[3]] if op == "+" else "+%d%% %s" % [roundi(v * 100), u[3]]
 
 
 
@@ -1268,6 +1693,17 @@ func choose(i: int) -> void:
 					"/": w["s"][u[0]] /= 1.0 + float(u[1])
 		"evolve":
 			arms.find(o["id"])["evo"] = true
+			var w: Dictionary = arms.find(o["id"])
+			var best: int = 0
+			for s: Dictionary in arms.slots:
+				best = maxi(best, int(s["level"]))
+			var gap: int = maxi(0, best - EVO_BEHIND - int(w["level"]))
+			if gap > 0:
+				w["s"]["dmg"] *= pow(1.12, gap)
+				w["level"] += gap
+			punch(90)
+			horde.area(hero.pos + Vector3(0, 0.6, 0), 9.0 * float(stat["size"]), arms.dmg(w) * EVO_BURST, Bargains.OWN, 12.0)
+			fx.ring(hero.pos, 9.0, Color("ffd36a"), 0.6)
 			arms.lift(o["id"])
 			evolved += 1
 			heard.emit("evolve", evolved)
@@ -1279,6 +1715,7 @@ func choose(i: int) -> void:
 				_charm(o["id"])
 		"knack": (arms.find(o["id"])["knacks"] as Array).append(o["knack"])
 		"habit": give(o["id"])
+		"item": give(o["id"])
 	_taken()
 
 
@@ -1312,12 +1749,12 @@ func _taken() -> void:
 
 
 
-func random_item(low: int = 0, odds: PackedFloat32Array = RARE_W) -> String:
+func random_item(low: int = 0, odds: PackedFloat32Array = RARE_W, pair_bias: float = PAIR_FREE) -> String:
 	if not only.is_empty():
 		return only
 	var r: int = roll_rarity(low, odds)
 	var bag: Array = Db.ITEMS.filter(func(d: Dictionary) -> bool: return d["r"] == r and can_have(d))
-	if rng.randf() < 0.3:
+	if rng.randf() < pair_bias:
 		var fits: Array = bag.filter(func(d: Dictionary) -> bool: return not items.has(d["id"]) and not goes_with(d["id"]).is_empty())
 		if not fits.is_empty():
 			bag = fits
@@ -1348,6 +1785,8 @@ func fit_words(id: String) -> String:
 
 
 func hint(id: String) -> String:
+	if Db.at(Db.ITEMS, id) >= 0 and bool(Db.item(id).get("keystone", false)):
+		return "KEYSTONE · CHANGES THE RULES. You can only hold one"
 	var p: Dictionary = goes_with(id)
 	if not p.is_empty():
 		var with_: String = Db.named(p["b"] if p["a"] == id else p["a"])
@@ -1358,7 +1797,8 @@ func hint(id: String) -> String:
 	return ""
 
 
-func give(id: String) -> void:
+func give(id: String, from: String = "") -> void:
+	item_from = from if not from.is_empty() else _source_of(id)
 	if id == "stamp":
 		if only.is_empty():
 			_stamp()
@@ -1474,24 +1914,30 @@ func _offer_special(r: int) -> void:
 
 
 
-func _offer_items(low: int, n: int = 3, odds: PackedFloat32Array = RARE_W) -> void:
+func _offer_items(low: int, n: int = 3, odds: PackedFloat32Array = RARE_W, from: String = "pick", key: String = "") -> void:
 	picks = []
+	_pick_from = from
 	if not only.is_empty():
 		picks = [only]
+		_offered = picks.duplicate()
 		pick_ready.emit()
 		return
 	for k: int in 30:
-		var id: String = random_item(low, odds)
+		var id: String = random_item(low, odds, PAIR_PICK)
 		if not picks.has(id):
 			picks.append(id)
 		if picks.size() == n:
 			break
+	var last: int = picks.size() - 1
 	if relics and low > 0 and rng.randf() < 0.05:
 		var r: PackedStringArray = vow.offer(Db.RELIC)
 		if not r.is_empty():
-			picks[2] = r[0]
+			picks[last] = r[0]
 	if low == 1 and not Edition.demo() and items.size() >= 5 and rng.randf() < 0.025:
-		picks[2] = "stamp"
+		picks[last] = "stamp"
+	if not key.is_empty():
+		_key_into(key)
+	_offered = picks.duplicate()
 	pick_ready.emit()
 
 
@@ -1698,6 +2144,13 @@ func skill_used(_k: int = 0) -> void:
 	if items.has("kazoo"):
 		_kazoo = 4.0
 		Sfx.busy("honk", 1.7, -7.0)
+	var honk: Dictionary = arms.find("honk")
+	if not honk.is_empty() and arms.more(honk, "do_brass", 0.0) > 0.0:
+		var hr: float = arms.size(honk) * 1.35
+		horde.area(hero.pos, hr, arms.dmg(honk) * 1.5, Db.at(Db.WEAPONS, "honk"), 9.0)
+		fx.cone(hero.pos, Vector3.FORWARD, hr, -1.0, arms.soft(Color("ffe08a")), 0.4)
+		Sfx.busy("honk", 0.65, -5.0)
+		did("brass")
 	if sets.has("bed"):
 		hero.safe = maxf(hero.safe, 1.2)
 	if items.has("confetti"):
@@ -1719,24 +2172,208 @@ func _warn_rush(at: Vector3, yaw: float, far: float, width: float, secs: float) 
 	_rushes = _rushes.filter(func(t: float) -> bool: return t > stage_time)
 	var to: = Vector2(hero.pos.x - at.x, hero.pos.z - at.z)
 	var dir: = Vector2(sin(yaw), cos(yaw))
-	if _rushes.size() >= 3 or to.length() > 24.0 or absf(to.cross(dir)) > 2.5 + width or to.dot(dir) < -1.0:
+	var near: float = (to - dir * clampf(to.dot(dir), 0.0, minf(far, 24.0))).length()
+	if near <= 4.0 and to.length() <= 28.0:
+		if _rushes.size() >= 5:
+			return
+	elif _rushes.size() >= 3 or to.length() > 24.0 or absf(to.cross(dir)) > 2.5 + width or to.dot(dir) < -1.0:
 		return
 	_rushes.append(stage_time + secs)
 	fx.lane(at, yaw, minf(far, 24.0), maxf(width, 1.8), secs)
+	note_threat({"shape": "lane", "p": at, "yaw": yaw, "far": minf(far, 24.0), "r": maxf(width, 1.8) * 0.5 + 0.6, "fire": time + secs, "until": time + secs + 0.7, "hurts": 1.0, "kind": 0, "src": "rush"})
 
 
 var _rushes: Array = []
+const Warn = preload("res://game/warn.gd")
+var warn: Warn
+
+
+const HIT_WORDS: Dictionary = {"sandman": "sand blast", "mug": "spill", "puff": "rain", "saucer": "ray"}
+var killer: int = -1
+
+
+static func _a(f: Dictionary) -> String:
+	var n: String = f["name"]
+	return n if f.has("title") or n.begins_with("Your ") or n.begins_with("The ") else ("an " if n.left(1) in "AEIOU" else "a ") + n
 
 
 func _blame(code: int) -> void:
-	if code % 16 in [0, 1, 3]:
-		var f: Dictionary = Db.FOES[code >> 4]
-		var n: String = f["name"]
-		hurt_by = n if f.has("title") or n.begins_with("Your ") else ("an " if n.left(1) in "AEIOU" else "a ") + n
-	elif boss != null and (code % 16 in [2, 6] or code % 16 in [4, 5] and time <= boss_shot + 0.5):
+	var k: int = code % 16
+	var who_: int = code >> 4
+	killer = -1
+	if k in [0, 1, 3]:
+		killer = who_
+		hurt_by = _a(Db.FOES[who_])
+	elif boss != null and (k in [2, 6] or k in [4, 5] and time <= boss_shot + 0.5):
 		hurt_by = boss.f()["name"]
+	elif who_ > 0 and who_ < Db.FOES.size():
+		var f: Dictionary = Db.FOES[who_]
+		killer = who_
+		hurt_by = "%s's %s" % [_a(f), HIT_WORDS.get(f["id"], "blast" if k == 2 and f["move"] == Db.Mv.EXPLODE else {2: "burst", 4: "shot", 5: "puddle", 6: "swipe"}.get(k, "attack"))]
+	elif k == 2 and _digs():
+		hurt_by = "something under the ground"
 	else:
-		hurt_by = {4: "a shot from the crowd", 5: "a puddle", 2: "a big bang", 6: "a beam of light"}.get(code % 16, "a very bad dream")
+		hurt_by = {4: "a stray shot", 5: "a puddle", 2: "a sudden blast", 6: "a beam of light"}.get(k, "a very bad dream")
+
+
+var _kind_of: Dictionary = {}
+var _burrow: Dictionary = {}
+var _fuses: Array = []
+var _bolts: Array = []
+var blame_counts: Dictionary = {}
+var blame_log: Array = []
+
+
+func _spawned(id: int, type: int) -> void:
+	if id < 0:
+		return
+	_kind_of[id] = type
+	if type >= 0 and type < Db.FOES.size() and Db.FOES[type]["move"] == Db.Mv.BURROW:
+		_burrow[id] = true
+	else:
+		_burrow.erase(id)
+
+
+func burrowers() -> PackedInt32Array:
+	var out: PackedInt32Array = []
+	for id: int in _burrow:
+		if horde.foe_alive(id) and (boss == null or id != boss.id):
+			out.append(id)
+	return out
+
+
+func _type_at(id: int) -> int:
+	if id < 0 or boss != null and id == boss.id:
+		return -1
+	return int(_kind_of.get(id, -1))
+
+
+func _digs() -> bool:
+	var list: Array = (here()["foes"] as Array).duplicate()
+	for c: Array in (here().get("crew", {}) as Dictionary).values():
+		list.append_array(c)
+	return list.any(func(f: Array) -> bool: return int(f[0]) >= 0 and int(f[0]) < Db.FOES.size() and Db.FOES[int(f[0])]["move"] == Db.Mv.BURROW)
+
+
+func _fused(at: Vector3) -> void:
+	_fuses.append([time, at, _type_at(horde.nearest(at, 2.5))])
+	while not _fuses.is_empty() and time - float(_fuses[0][0]) > 1.2:
+		_fuses.pop_front()
+
+
+func _owned(code: int, from: Vector3, dmg: float) -> int:
+	var k: int = code % 16
+	if code >> 4 != 0 or k in [0, 1, 3] or boss != null and (k in [2, 6] or k in [4, 5] and time <= boss_shot + 0.5):
+		return code
+	var type: int = -1
+	var how: String = "generic"
+	if co == null or co.host:
+		if k == 2:
+			for f: Array in _fuses:
+				if time - float(f[0]) <= 1.2 and Vector3(f[1]).distance_to(from) <= 4.0 and int(f[2]) > 0:
+					type = int(f[2])
+					how = "fuse"
+		if type <= 0 and k in [2, 6]:
+			type = _pick(from, dmg, 2.5, func(_f: Dictionary) -> bool: return true)
+			how = "nearest"
+			if type <= 0:
+				var best: float = 2.5
+				for id: int in burrowers():
+					var d: float = horde.foe_pos(id).distance_to(from)
+					if d < best:
+						best = d
+						type = int(_kind_of[id])
+						how = "burrow"
+		if type <= 0 and k in [2, 6]:
+			type = _reach_from(from, dmg)
+			how = "reach"
+		if type <= 0 and k in [2, 6]:
+			type = _pick(from, dmg, 5.0, func(f: Dictionary) -> bool: return f["move"] == Db.Mv.BURROW)
+			how = "burrow5"
+		if type <= 0 and k == 2:
+			type = _caster_near(from, true)
+			how = "bomber"
+		if type <= 0 and k == 5:
+			type = _pick(from, dmg, 8.0, func(f: Dictionary) -> bool: return f.has("trail"))
+			how = "trail"
+		if type <= 0 and k == 4:
+			type = _shot_from(from)
+			how = "bolt"
+			if type <= 0:
+				type = _caster_near(from, false)
+				how = "caster"
+	if type <= 0:
+		type = -1
+		how = "place" if k == 2 and _digs() else "generic"
+	blame_counts[how] = int(blame_counts.get(how, 0)) + 1
+	blame_log.append([snappedf(time, 0.01), code, type, how])
+	if blame_log.size() > 64:
+		blame_log.pop_front()
+	return code | (type << 4) if type > 0 else code
+
+
+func _pick(from: Vector3, dmg: float, r: float, ok: Callable) -> int:
+	var type: int = -1
+	var best: float = 99.0
+	var want: float = maxf(0.01, foe_dmg() * 0.86)
+	for id: int in horde.nearest_n(from, r, 8):
+		var t: int = _type_at(id)
+		if t <= 0 or not ok.call(Db.FOES[t]):
+			continue
+		var s: float = absf(log(maxf(dmg, 0.01) / (want * float(Db.FOES[t]["dmg"])))) + 0.2 * horde.foe_pos(id).distance_to(from)
+		if s < best:
+			best = s
+			type = t
+	return type
+
+
+# A foe with a long reach (Grabby Hand: "range" 12 m) hits far from where it stands: match by damage among foes whose reach covers the hit.
+func _reach_from(from: Vector3, dmg: float) -> int:
+	var type: int = -1
+	var best: float = 99.0
+	var want: float = maxf(0.01, foe_dmg() * 0.86)
+	for id: int in horde.nearest_n(from, 21.0, 32):
+		var t: int = _type_at(id)
+		if t <= 0 or not Db.FOES[t].has("range"):
+			continue
+		var p: Vector3 = horde.foe_pos(id)
+		var d: float = Vector2(p.x - from.x, p.z - from.z).length()
+		if d > float(Db.FOES[t]["range"]) + 1.0:
+			continue
+		var s: float = absf(log(maxf(dmg, 0.01) / (want * float(Db.FOES[t]["dmg"])))) + 0.05 * d
+		if s < best:
+			best = s
+			type = t
+	return type
+
+
+func _shot_from(at: Vector3) -> int:
+	while not _bolts.is_empty() and time - float(_bolts[0][0]) > float(_bolts[0][3]) + 0.2:
+		_bolts.pop_front()
+	for i: int in range(_bolts.size() - 1, -1, -1):
+		var b: Array = _bolts[i]
+		var p: Vector3 = b[1]
+		var v: Vector3 = b[2]
+		var go: Vector3 = v * minf(time - float(b[0]) + 0.1, float(b[3]))
+		var u: float = clampf((at - p).dot(go) / maxf(go.length_squared(), 0.0001), 0.0, 1.0)
+		if (p + go * u).distance_to(at) <= 1.5:
+			return int(b[4])
+	return -1
+
+
+func _caster_near(at: Vector3, bombs: bool) -> int:
+	var type: int = -1
+	var best: float = 99.0
+	for id: int in horde.nearest_n(at, 32.0, 48):
+		var t: int = _type_at(id)
+		if t < 0:
+			continue
+		var f: Dictionary = Db.FOES[t]
+		var d: float = horde.foe_pos(id).distance_to(at)
+		if (f["move"] == Db.Mv.BOMBER if bombs else f.has("shot_speed") or f["move"] == Db.Mv.CASTER) and d <= float(f.get("range", 20.0)) + 12.0 and d < best:
+			best = d
+			type = t
+	return type
 
 
 var hits: Array = []
@@ -1754,6 +2391,7 @@ func shot_by_boss(life: float) -> void:
 
 
 func was_hurt(kind: int, from: Vector3) -> void:
+	last_hurt = {"t": time, "kind": kind, "from": from, "by": hurt_by}
 	if boss != null:
 		hurt_in_boss = true
 	if items.has("hedgehog") and kind in [0, 1, 3]:
@@ -1788,9 +2426,10 @@ const HEART: float = 0.12
 
 func crowd_goal() -> float:
 	var g: float = (26.0 + minutes() * 25.0 + minf(stage_time, 40.0) * 0.35) * (1.0 + loops * 0.3) * minf(1.8, steep(0.1)) * rouse(0.06) * night.rule("crowd") * THIN * float(level_def.get("crowd", 1.0))
-	g *= lerpf(0.32, 1.0, smoothstep(0.0, SETTLE, time)) if loops == 0 else 1.0
+	g *= minf(1.0, lerpf(0.32, 1.0, smoothstep(0.0, SETTLE, time)) + OPEN_BUMP * (0.5 if float(level_def["dmg"]) < 0.6 else 1.0) * (1.0 - smoothstep(40.0, 110.0, time))) if loops == 0 else 1.0
 	g *= lerpf(0.35, 1.0, smoothstep(2.0, 32.0, stage_time)) if deep() > 0 else 1.0
-	return minf(g * (1.0 + 0.25 * ease_) * (0.45 if boss != null else 1.0) * (co.crowd() if co != null else 1.0), 360.0)
+	g *= 1.0 - VALLEY_DIP * clampf(minf((time - _valley_from) / 2.0, (_valley_until - time) / 2.0), 0.0, 1.0) if time >= _valley_from and time < _valley_until else 1.0
+	return minf(g * (1.0 + 0.25 * ease_) * ((BOSS1_CROWD if deep() == 0 and loops == 0 else BOSS_CROWD) if boss != null else 1.0) * (co.crowd() if co != null else 1.0), 360.0)
 
 
 func ring_spot(near: float, far: float) -> Vector3:
@@ -1827,7 +2466,27 @@ func pick_foe() -> int:
 		if t >= f[1]:
 			x -= f[2]
 			if x <= 0.0:
+				if not _burrow_ok(f[0]):
+					return _not_burrow(list)
+				_burrow_n += int(Db.FOES[f[0]]["move"] == Db.Mv.BURROW)
 				return f[0]
+	return list[0][0]
+
+
+var _burrow_n: int = 0
+var _burrow_seen: float = -9.0
+
+func _burrow_ok(type: int) -> bool:
+	if boss != null or Db.FOES[type]["move"] != Db.Mv.BURROW:
+		return true
+	return _burrow_n < (BURROW_CAP if stage_time < ARRIVE_CALM and loops == 0 else BURROW_MOST)
+
+
+func _not_burrow(list: Array) -> int:
+	var t: float = stage_time / 60.0 + (99.0 if loops > 0 else 0.0)
+	for f: Array in list:
+		if t >= f[1] and Db.FOES[f[0]]["move"] != Db.Mv.BURROW:
+			return f[0]
 	return list[0][0]
 
 
@@ -1838,33 +2497,87 @@ func prey_vel() -> Vector3:
 	return co.prey_vel() if co != null else hero.vel
 
 
-func add_foe(type: int, at: Vector3, elite: int = 0) -> int:
-	var k: float = [1.0, 4.5, 4.5, 4.5, 3.0, 9.0][elite]
-	return horde.spawn(type, at, foe_hp() * k, foe_dmg() * (1.0 if elite == 0 else 1.4), minf(1.85, 1.07 + minutes() * 0.018 + 0.035 * deep() + 0.03 * moods()) * (1.5 if elite == 4 else 1.0), 1.0 if elite == 0 else (1.9 if elite == 5 else 1.35), elite, false)
+func add_foe(type: int, at: Vector3, elite: int = 0, hp_k: float = 1.0, dmg_k: float = 1.0) -> int:
+	var k: float = [1.0, 4.5, 4.5, 4.5, 3.0, 9.0][elite] * hp_k
+	var d: float = dmg_k * (lerpf(ARRIVE_FLOOR, 1.0, smoothstep(5.0, 40.0, stage_time)) if deep() > 0 or loops > 0 else 1.0)
+	var id: int = horde.spawn(type, at, foe_hp() * k, foe_dmg() * d * (1.0 if elite == 0 else 1.4), minf(1.85, 1.07 + minutes() * 0.018 + 0.035 * deep() + 0.03 * moods()) * (1.5 if elite == 4 else 1.0), 1.0 if elite == 0 else (1.9 if elite == 5 else 1.35), elite, false)
+	_spawned(id, type)
+	return id
 
 
+var _opened: bool = false
+var _valley_from: float = -99.0
+var _valley_until: float = -99.0
+var _valley_ok: float = 0.0
+var _peek: float = 0.0
+var _moon_seen: float = -99.0
+var valleys: int = 0
+var valley_secs: float = 0.0
+var valley_at: PackedFloat32Array = []
 func _director(dt: float) -> void:
+	if time - _burrow_seen >= 0.5:
+		_burrow_seen = time
+		_burrow_n = burrowers().size()
 	if lesson or gate.has("node") and boss == null and here().has("end"):
 		return
+	if not _opened and deep() == 0 and loops == 0 and time >= 2.5:
+		_opened = true
+		_opening()
+	_pace(dt)
 	_spawn -= dt
 	if _spawn <= 0.0:
 		_spawn = 0.35
 		var gap: float = crowd_goal() - horde.foe_count()
 		for k: int in clampi(int(gap / 9.0) + 1, 0, 16) if gap > 0.0 else 0:
 			var elite: int = 0
-			if minutes() > 1.3 and rng.randf() < minf(0.01 + minutes() * 0.003, 0.075) * minf(2.0, steep(0.14)) * minf(2.5, rouse(0.15)) * night.rule("elites") * (1.0 + 1.0 * ease_):
+			if minutes() > 1.3 and rng.randf() < minf(0.01 + minutes() * 0.003, 0.075 + LATE_ELITE * smoothstep(12.0, 20.0, minutes())) * minf(2.0, steep(0.14)) * minf(2.5, rouse(0.15)) * night.rule("elites") * (1.0 + 1.0 * ease_):
 				elite = 1 + rng.randi() % 5
-			add_foe(pick_foe(), ring_spot(27.0, 40.0), elite)
+			add_foe(pick_foe(), ring_spot(lerpf(20.0, 27.0, smoothstep(20.0, 60.0, time)) if deep() == 0 and loops == 0 else 27.0, 40.0), elite)
 	_rival -= dt * float(ease_ > 0.5 and _fight.is_empty())
 	if _rival <= 0.0 and boss == null and _fight.is_empty() and co == null and not gate.has("node"):
 		_rival = 38.0
 		_rivals()
 	_event -= dt
 	if _event <= 0.0 and boss == null:
-		_event = rng.randf_range(75.0, 100.0) / float(level_def["pace"]) * night.rule("events")
+		_event = rng.randf_range(75.0, 100.0) / float(level_def["pace"]) * night.rule("events") / (1.0 + LATE_EVENTS * smoothstep(12.0, 20.0, minutes()))
 		_swarm()
 
 
+
+
+func _opening() -> void:
+	var nap: bool = float(level_def["dmg"]) < 0.6
+	var n: int = OPEN_WAVE_NAP if nap else roundi(OPEN_WAVE * float(level_def.get("crowd", 1.0)) * (co.crowd() if co != null else 1.0))
+	var type: int = Db.STAGES[stage_i]["foes"][0][0]
+	var face: float = atan2(hero.face.x, hero.face.z)
+	for k: int in n:
+		var a: float = face + [-0.9, 0.0, 0.9][k % 3]
+		var p: Vector3 = hero.pos + Vector3(sin(a), 0, cos(a)) * rng.randf_range(14.0, 17.0) + Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
+		add_foe(type, Vector3(p.x, horde.ground(p.x, p.z), p.z), 0, 0.5, 0.6)
+
+
+func _pace(dt: float) -> void:
+	if time >= _valley_from and time < _valley_until:
+		valley_secs += dt
+	if moon.down():
+		_moon_seen = time
+	_peek -= dt
+	if _peek > 0.0:
+		return
+	_peek = 0.5
+	if co != null or lesson or boss != null or time < 110.0 or moon.down() or moon.charge >= 0.85 or time - _moon_seen <= 10.0 or time < _valley_ok:
+		return
+	var took: float = 0.0
+	for h: Array in hits:
+		if float(h[0]) >= time - 5.0:
+			took += float(h[2])
+	if took < PEAK_HURT * float(stat["hp"]) and horde.nearest_n(hero.pos, 8.0, 40).size() < PEAK_CROWD:
+		return
+	_valley_from = time + 4.0
+	_valley_until = time + 16.0
+	_valley_ok = time + 45.0
+	valleys += 1
+	valley_at.append(time)
 
 
 func _call_out(a: String, b: String) -> void:
@@ -1878,14 +2591,16 @@ func _call_out(a: String, b: String) -> void:
 
 
 func _rivals() -> void:
-	_call_out(["They heard you were good", "Somebody disagrees", "Three volunteers"][rng.randi() % 3], "Beat all three for an item")
+	_call_out(["They heard you were good", "Somebody disagrees", "Three volunteers"][rng.randi() % 3], "Beat all three for a pick" if _picks_now() else "Beat all three for an item")
 	Sfx.play("warn", 0.8, -2.0)
 	var mid: Vector3 = ring_spot(17.0, 20.0)
 	_fight = {"left": 3, "at": mid, "ids": [], "until": time + 50.0}
 	for k: int in 3:
 		var p: Vector3 = mid + Vector3(sin(k * TAU / 3.0), 0, cos(k * TAU / 3.0)) * 3.0
 		p.y = horde.ground(p.x, p.z)
-		var id: int = horde.spawn(pick_foe(), p, foe_hp() * (10.0 + 14.0 * ease_), foe_dmg() * 1.5, 1.9, 1.9 if k == 0 else 1.5, 5 if k == 0 else 1 + k, false)
+		var type: int = pick_foe()
+		var id: int = horde.spawn(type, p, foe_hp() * (10.0 + 14.0 * ease_), foe_dmg() * 1.5, 1.9, 1.9 if k == 0 else 1.5, 5 if k == 0 else 1 + k, false)
+		_spawned(id, type)
 		(_fight["ids"] as Array).append(id)
 
 
@@ -1895,7 +2610,7 @@ func _scratch() -> void:
 		return
 	_told = true
 	if boss.part() > 0.88:
-		_call_out("You barely scratch it", "Keep out of the red, and pick up stars: every level helps")
+		_call_out("You barely scratch it", "Keep off the marks, and pick up stars: every level helps")
 		for k: int in 6:
 			var p: Vector3 = ring_spot(6.0, 11.0)
 			horde.pick(1, p + Vector3(0, 1.0, 0), need() * 0.35, 1)
@@ -1922,7 +2637,7 @@ func _swarm() -> void:
 			var d: = Vector3(sin(a), 0, cos(a))
 			for k: int in n:
 				var p: Vector3 = mid + d * rng.randf_range(24.0, 38.0) + d.cross(Vector3.UP) * rng.randf_range(-7.0, 7.0)
-				horde.spawn(0, Vector3(p.x, horde.ground(p.x, p.z), p.z), foe_hp() * 0.7, foe_dmg(), 1.75, 1.0, 0, false)
+				_spawned(horde.spawn(0, Vector3(p.x, horde.ground(p.x, p.z), p.z), foe_hp() * 0.7, foe_dmg(), 1.75, 1.0, 0, false), 0)
 		2:
 			_call_out("Somebody important", "And friends")
 			var p: Vector3 = ring_spot(20.0, 24.0)
@@ -1960,11 +2675,12 @@ func chest_price(big: bool = false) -> int:
 func cost_of(t: Dictionary) -> int:
 	var x3: float = 3.0 if items.has("doubles") else 1.0
 	match str(t["kind"]):
-		"chest": return 0 if nov.free_left > 0 or t.has("free") else maxi(3, int(chest_price() * 0.85 * x3))
+		"chest": return 0 if nov.free_left > 0 or t.has("free") or items.has("loadeddice") else maxi(3, int(chest_price() * 0.85 * x3))
 		"moonchest": return int(chest_price() * GOLD_COST * x3)
-		"bigchest": return 0 if nov.free_left > 0 or t.has("free") else int(chest_price(true) * x3)
+		"bigchest": return 0 if nov.free_left > 0 or t.has("free") or items.has("loadeddice") else int(chest_price(true) * x3)
 		"gumball": return maxi(2, int(chest_price() * 0.55 * (1.0 + int(t["n"]) * 0.35)))
 		"ware": return int(chest_price() * float([1.2, 1.8, 3.2, 7.0][int(Db.item(t["item"])["r"])]))
+		"offer": return 0
 		"well": return int(chest_price() * 2.2 * pow(1.6, int(t["n"])))
 		"milkbar": return maxi(3, int(chest_price() * 0.6 * (1.0 + int(t["n"]) * 0.5)))
 		"jukebox": return maxi(4, int(chest_price() * 0.8 * (1.0 + int(t["n"]) * 0.4)))
@@ -2146,8 +2862,10 @@ func _things(dt: float, use: bool) -> void:
 		if t["kind"] == "moonchest" and not t["used"] and d < 60.0 and t["wait"] <= 0.0:
 			t["wait"] = 0.55
 			horde.burst(t["at"] + Vector3(randf_range(-0.8, 0.8), 2.0, randf_range(-0.8, 0.8)), 2, 2, 2.0, Color("ffd75a"), 0.42, 1.6)
-		if t["kind"] == "ware":
+		if t["kind"] == "ware" or t["kind"] == "offer":
 			(t["node"] as Node3D).rotation.y += dt * 0.9
+		if t["kind"] == "offer" and float(t["wait"]) > 0.0:
+			continue
 		if t["kind"] == "page":
 			var leaf: Node3D = t["node"]
 			leaf.rotation.y += dt * 1.2
@@ -2211,6 +2929,9 @@ func _things(dt: float, use: bool) -> void:
 			prompt = "Throw away an item you do not want, for a few coins" if not spare().is_empty() else "The laundry basket. You have nothing to throw away"
 			prompt_ok = not spare().is_empty()
 		"ware": prompt = "%s: %s" % [Db.item(best["item"])["name"], _short(words_of(best["item"], true))]
+		"offer":
+			prompt = "Take %s (the other one goes)" % Db.item(best["item"])["name"]
+			prompt_ok = true
 		"milkbar":
 			prompt = "Warm milk: heals half your health" if hero.hp < stat["hp"] - 0.5 else "Warm milk. Come back when you are hurt"
 			prompt_ok = hero.hp < stat["hp"] - 0.5
@@ -2251,6 +2972,32 @@ func _things(dt: float, use: bool) -> void:
 		_use(best)
 
 
+func _use_nightstand(t: Dictionary) -> void:
+	if float(t["wait"]) > 0.0:
+		t["wait"] = 0.6
+		return
+	if gadget.id == str(t["holds"]):
+		coins += paid
+		_spent -= paid
+		paid = 0
+		Sfx.play("no", 1.0, -4.0)
+		return
+	var at: Vector3 = t["at"]
+	t["n"] = int(t["n"]) + 1
+	var g: Dictionary = Db.gadget(t["holds"])
+	var was: String = gadget.take(t["holds"])
+	if was.is_empty():
+		(t["toy"] as Node).queue_free()
+		t.erase("toy")
+		t["used"] = true
+	else:
+		_lay(t, was)
+		t["wait"] = 0.6
+	noted.emit("g_" + str(t["holds"]), g["name"], "%s. Use it with %s" % [g["what"], LocalInput.name_of("gadget")])
+	Sfx.play("item", 1.1, -1.0)
+	fx.ring(at, 3.0, Color("b48aff"), 0.4)
+
+
 func _use(t: Dictionary) -> void:
 	var at: Vector3 = t["at"]
 	if lesson and str(t["kind"]) != "chest":
@@ -2265,17 +3012,23 @@ func _use(t: Dictionary) -> void:
 			heard.emit("chests", chests)
 			odd.butter(at)
 			for k: int in 2 * much("badpenny"):
-				give(random_item())
+				give(random_item(), "free:badpenny")
 			if star("point") > 0 and chests % 4 == 0:
-				give(random_item())
-			_out_of(at, random_item(2 if full("luck") and chests == 1 else 0))
+				give(random_item(), "free:point")
+			var low: int = 2 if full("luck") and chests == 1 else 0
+			if _picks_now() and not items.has("loadeddice"):
+				_offer_items(low, 2, RARE_W, "chest_pick")
+			elif _ground_now() and chests % GROUND_EVERY == 0 and not items.has("loadeddice"):
+				_ground_pick(at, low, "chest_ground")
+			else:
+				_out_of(at, random_item(low), "free:dice" if _picks_now() else "free:chest")
 		"bigchest":
 			_open(t)
 			nov.free_left = maxi(0, nov.free_left - 1)
 			chests += 1
 			heard.emit("chests", chests)
 			odd.butter(at)
-			_offer_items(1, 3, BIG_W)
+			_offer_items(1, 2 if items.has("loadeddice") else 3, BIG_W, "bigchest_pick", "chest")
 		"moonchest":
 			_open(t)
 			chests += 1
@@ -2284,30 +3037,18 @@ func _use(t: Dictionary) -> void:
 			fx.ring(at, 9.0, Color("ffcf4a"), 0.8)
 			horde.burst(at + Vector3(0, 1.4, 0), 2, 46, 13.0, Color("ffd75a"), 0.34, 1.2)
 			Sfx.play("evolve", 0.8, 0.0)
-			_out_of(at, random_item(3))
-		"nightstand":
-			t["n"] = int(t["n"]) + 1
-			var g: Dictionary = Db.gadget(t["holds"])
-			var was: String = gadget.take(t["holds"])
-			if was.is_empty():
-				(t["toy"] as Node).queue_free()
-				t.erase("toy")
-				t["used"] = true
-			else:
-				_lay(t, was)
-			shouted.emit(g["name"], "%s. Use it with %s" % [g["what"], LocalInput.name_of("gadget")])
-			Sfx.play("item", 1.1, -1.0)
-			fx.ring(at, 3.0, Color("b48aff"), 0.4)
+			_out_of(at, random_item(3), "free:moonchest")
+		"nightstand": _use_nightstand(t)
 		"gumball":
 			t["n"] = int(t["n"]) + 1
 			var x: float = rng.randf() - stat["luck"] * 0.12
 			Sfx.play("gulp", randf_range(0.9, 1.1), -2.0)
-			if x < 0.4:
-				give(random_item())
-			elif x < 0.55:
+			if x < GUMBALL_ITEM:
+				give(random_item(), "free:gumball")
+			elif x < GUMBALL_ITEM + 0.15:
 				horde.pick(4, at + Vector3(0, 1.5, 0), 1, 1)
 				say("A heart")
-			elif x < 0.7:
+			elif x < GUMBALL_ITEM + 0.3:
 				horde.pick(1, at + Vector3(0, 1.5, 0), Db.need(level) * 0.12, 5)
 				say("Stars!")
 			else:
@@ -2315,12 +3056,25 @@ func _use(t: Dictionary) -> void:
 			if int(t["n"]) >= 4:
 				t["used"] = true
 				say("The machine is empty")
+		"offer":
+			ground_taken += 1
+			give(t["item"], t["from"])
+			for o: Dictionary in things:
+				if o["kind"] != "offer" or o["used"] or int(o["group"]) != int(t["group"]):
+					continue
+				o["used"] = true
+				var om: Node3D = o["node"]
+				horde.burst(om.position, 2, 14, 5.0, Color("ffd8f0"), 0.22, 0.6)
+				var tw: Tween = create_tween()
+				tw.tween_property(om, "scale", Vector3.ZERO, 0.25)
+				tw.tween_callback(om.hide)
+			Sfx.play("chest", 1.3, -6.0)
 		"ware":
 			t["used"] = true
 			(t["node"] as Node3D).visible = false
 			horde.burst((t["node"] as Node3D).position, 2, 14, 5.0, Color("ffd8f0"), 0.22, 0.6)
 			_bought()
-			give(t["item"])
+			give(t["item"], "shop")
 			t["stall"]["n"] = int(t["stall"]["n"]) + 1
 			t["stall"]["used"] = int(t["stall"]["n"]) >= 3
 		"well":
@@ -2358,7 +3112,7 @@ func _use(t: Dictionary) -> void:
 		"shrine":
 			t["used"] = true
 			start_fight(at, 5 + int(minutes() * 0.7))
-			shouted.emit("The stone sleeper woke up", "Beat them all for an item")
+			shouted.emit("The stone sleeper woke up", "Beat them all for a pick" if _picks_now() or _ground_now() else "Beat them all for an item")
 		"bench":
 			var w: String = _worst()
 			var r: int = Db.item(w)["r"]
@@ -2371,7 +3125,7 @@ func _use(t: Dictionary) -> void:
 				Sfx.play("steam", 0.8, -2.0)
 			else:
 				horde.burst(at + Vector3(0, 1.4, 0), 2, 24, 8.0, Color("8fe88a"), 0.28, 0.7)
-				give(random_item(mini(3, r + 1)))
+				give(random_item(mini(3, r + 1)), "free:bench")
 		"oddoor":
 			t["used"] = true
 			Sfx.play("gate", 1.4, -5.0)
@@ -2416,7 +3170,7 @@ func _use(t: Dictionary) -> void:
 			(t["node"] as Node3D).visible = false
 			toys.bought_at(at)
 			_bought()
-			give(t["kind"])
+			give(t["kind"], "shop")
 			fx.ring(at, 5.0, Color("ffcf3f"), 0.5)
 			heard.emit("toys", Toys.SIZE.keys().filter(func(id: String) -> bool: return items.has(id)).size())
 
@@ -2494,9 +3248,9 @@ func _open(t: Dictionary) -> void:
 
 const DRAW: float = 0.62
 var _drawing: bool = false
-func _out_of(at: Vector3, id: String) -> void:
+func _out_of(at: Vector3, id: String, from: String = "free:chest") -> void:
 	_drawing = true
-	give(id)
+	give(id, from)
 	_drawing = false
 	var r: int = int(Db.item(id)["r"])
 	var mi: MeshInstance3D = World.single("i_" + Db.item(id).get("pic", id))
@@ -2573,7 +3327,12 @@ func fight_won(at: Vector3) -> void:
 	heard.emit("shrines", shrines)
 	fx.ring(at, 9.0, Color("9cff9a"), 0.7)
 	if not night.fight_won(at):
-		give(random_item(1))
+		if _picks_now():
+			_offer_items(1, 2, RARE_W, "sleeper_pick")
+		elif _ground_now():
+			_ground_pick(at, 1, "sleeper_ground")
+		else:
+			give(random_item(1), "free:sleeper")
 
 
 
@@ -2616,6 +3375,7 @@ func boss_goes(at: Vector3, list: PackedStringArray, late: bool = false) -> void
 		boss.gone()
 	boss = null
 	called = true
+	boss_fell = time
 	if late:
 		_gates(list)
 		return
@@ -2625,8 +3385,8 @@ func boss_goes(at: Vector3, list: PackedStringArray, late: bool = false) -> void
 	_rival = maxf(_rival, 30.0)
 	pests._next = maxf(pests._next, 25.0)
 	shake(1.0)
-	Sfx.play("bossdown", 1.0, 1.0)
-	arms.later(0.55, func() -> void: Sfx.play("win", Sfx.tuned()))
+	punch(120, 0.6)
+	Sfx.drop()
 	heard.emit("boss", stage_i + 1)
 	if not hurt_in_boss:
 		heard.emit("clean_boss", 1)
@@ -2636,7 +3396,7 @@ func boss_goes(at: Vector3, list: PackedStringArray, late: bool = false) -> void
 	horde.pick(4, at, 1, 1)
 	for k: int in 5:
 		fx.ring(at, 5.0 + k * 6.0, Color("fff0a0"), 0.5 + k * 0.18)
-	var ends: bool = here().has("end")
+	var ends: bool = _ends_here()
 	_slept = here()["id"] == "far"
 	if ends:
 		horde.clear_foes(true)
@@ -2660,21 +3420,26 @@ func boss_goes(at: Vector3, list: PackedStringArray, late: bool = false) -> void
 const FAREWELL: float = 2.8
 
 
+func _ends_here() -> bool:
+	return here().has("end")
+
+
 func _leaves(ends: bool, list: PackedStringArray) -> void:
 	if star("point2") > 0:
-		give(random_item(1))
+		give(random_item(1), "free:point2")
 	if here()["id"] == "under":
 		_offer_special(Db.RELIC)
 	else:
-		_offer_items(1)
+		_offer_items(1, 3, RARE_W, "boss_pick", "boss")
+	var lead: String = "Not a scratch. " if not hurt_in_boss else ""
 	if not news.is_empty():
 		shouted.emit("A new way is open", " and ".join(news))
 	if ends or Edition.demo():
 		ended.emit(true)
 	elif Array(list).filter(func(w: String) -> bool: return not w.contains(":")).size() > 1:
-		say("The gates are open. Pick a way, or stay for more loot while the moon wakes up" + _guest_words())
+		say(lead + "The gates are open. Pick a way, or stay for more loot while the moon wakes up" + _guest_words())
 	else:
-		say("The gate is open. Leave, or stay for more loot while the moon wakes up" + _guest_words())
+		say(lead + "The gate is open. Leave, or stay for more loot while the moon wakes up" + _guest_words())
 
 
 func _guest_words() -> String:
@@ -2682,7 +3447,7 @@ func _guest_words() -> String:
 
 
 
-func _gates(list: PackedStringArray, clean: bool = false) -> void:
+func _gates(list: PackedStringArray, clean: bool = false, who: String = "?") -> void:
 	gates_list = list
 	visitor = ""
 	horde.lift_rocks(world.gong_at, 2.6)
@@ -2704,7 +3469,7 @@ func _gates(list: PackedStringArray, clean: bool = false) -> void:
 			gate = t
 	recount()
 	if not here().has("end") and not Edition.demo():
-		visitor = vow.visitor(clean)
+		visitor = vow.visitor(clean) if who == "?" else who
 		if visitor == "angel" and night.sum("dark") > 0.0:
 			visitor = "deal"
 		if not visitor.is_empty():
@@ -2715,14 +3480,37 @@ func _gates(list: PackedStringArray, clean: bool = false) -> void:
 
 
 const COOL: float = 60.0
-const ALWAYS: PackedStringArray = ["You need", "Not ", "The machine is empty", "saw nothing", "Heads!", "Who, me?", "Caught", "Hardly any stars", "Knocked down", "reeling you in", "shell left"]
+const BRIEF: Dictionary = {"You need": 8.0}
+const ALWAYS: PackedStringArray = ["Not ", "The machine is empty", "saw nothing", "Heads!", "Who, me?", "Caught", "Hardly any stars", "Knocked down", "reeling you in", "shell left"]
 var _said: Dictionary = {}
 func say(w: String) -> void:
 	var key: String = w.get_slice(".", 0).get_slice(":", 0).get_slice("!", 0).left(24)
-	if not Array(ALWAYS).any(func(a: String) -> bool: return w.contains(a)) and time - float(_said.get(key, -999.0)) < COOL:
+	var cool: float = COOL
+	for b: String in BRIEF:
+		if w.begins_with(b):
+			cool = float(BRIEF[b])
+			key = b
+	if (cool < COOL or not Array(ALWAYS).any(func(a: String) -> bool: return w.contains(a))) and time - float(_said.get(key, -999.0)) < cool:
 		return
 	_said[key] = time
 	said.emit(w)
+
+
+var early: bool = false
+func first_load() -> void:
+	early = true
+	if time < 70.0:
+		_rival = maxf(_rival, 70.0 - time)
+	if time < 100.0:
+		pests.gather()
+
+
+func hold_side(secs: float) -> void:
+	_rival = maxf(_rival, secs)
+
+
+func goals_now() -> int:
+	return (1 if fight_left() > 0 else 0) + (pests.all.size() if pests != null else 0)
 
 
 func shake(x: float) -> void:
@@ -2772,8 +3560,23 @@ func level_up(l: int) -> void:
 
 
 
-func pick_for_me() -> void:
+func pick_for_me(one: bool = false) -> void:
 	var b: = Bot.new()
+	if one:
+		if offers.is_empty():
+			_deal()
+			if offers.is_empty():
+				_no_cards()
+				hurried.emit()
+				return
+		choose(b.pick(self))
+		if pending > 0:
+			more_cards(true)
+			if not offers.is_empty():
+				redealt.emit()
+				return
+		hurried.emit()
+		return
 	for k: int in 200:
 		if pending <= 0:
 			break
@@ -2820,8 +3623,22 @@ func change() -> int:
 	return int(sqrt(maxf(0.0, coins)) * 0.45)
 
 
+const MINUTE_ZS: float = 3.0
+const HARD_RULES: PackedStringArray = ["glass", "rush", "famous", "bells", "short", "duet"]
+const SOFT_RULES: PackedStringArray = ["feather", "legs", "sale", "sugar"]
+
+
 func pay() -> int:
-	return change() + int((kills * 0.022 + boss_kills * 20.0 + (trail.size() - 1 + loops * 4) * 8.0 + level * 1.0 + zeds + 10.0) * float(level_def["zs"]) * (1.0 + 0.05 * star("zs") + 0.05 * star("seat")) * (1.5 if first_nights else 1.0))
+	return change() + int((kills * 0.022 + boss_kills * 20.0 + (trail.size() - 1 + loops * 4) * 8.0 + level * 1.0 + zeds + 10.0 + minutes() * MINUTE_ZS) * float(level_def["zs"]) * (1.0 + 0.05 * star("zs") + 0.05 * star("seat")) * (1.5 if first_nights else 1.0) * _rules_pay())
+
+
+func _rules_pay() -> float:
+	if night.custom <= 0:
+		return 1.0
+	var k: float = 1.0
+	for id: String in night.twists:
+		k += 0.15 if HARD_RULES.has(id) else -0.15 if SOFT_RULES.has(id) else 0.0
+	return clampf(k, 0.55, 1.45)
 
 
 
@@ -2864,3 +3681,330 @@ func draw(alpha: float, delta: float) -> void:
 			var n: Node3D = t["node"]
 			n.position.y -= delta * 5.0
 			n.visible = n.position.y > t["at"].y - 7.0
+
+
+
+# Threat registry: a record of every ground mark, sweep, beam, rush lane and stare that a boss or foe makes.
+# It only records (for test players and the lab). It never changes what happens in the game.
+var threats: Array = []
+var threat_n: int = 0
+var threat_out: Dictionary = {}
+var last_hurt: Dictionary = {}
+var _beam_of: Dictionary = {}
+
+
+func zone(p: Vector3, r: float, delay: float, life: float, hurts: float, kind_: int, loud: bool = false) -> void:
+	horde.zone(p, r, delay, life, hurts, kind_)
+	note_threat({"shape": "disc", "p": p, "r": r, "fire": time + delay, "until": time + delay + maxf(life, 0.05), "hurts": hurts, "kind": kind_, "loud": loud})
+
+
+func sweep_zone(p: Vector3, v: Vector3, r: float, delay: float, life: float, hurts: float, kind_: int) -> void:
+	horde.sweep(p, v, r, delay, life, hurts, kind_)
+	note_threat({"shape": "sweep", "p": p, "v": v, "r": r, "fire": time + delay, "until": time + delay + maxf(life, 0.05), "hurts": hurts, "kind": kind_})
+
+
+func beam_now(key: String, from: Vector3, angles: Array, w: float, length: float, spin: float) -> void:
+	var t: Dictionary = _beam_of.get(key, {})
+	if t.is_empty() or float(t["until"]) < time - 0.05:
+		t = {"shape": "beam", "p": from, "r": w, "len": length, "angles": angles, "spin": spin, "stamp": time, "fire": time, "until": time + 0.1, "hurts": 1.0, "kind": 0}
+		note_threat(t)
+		_beam_of[key] = t
+	t["p"] = from
+	t["angles"] = angles
+	t["spin"] = spin
+	t["stamp"] = time
+	t["until"] = time + 0.1
+
+
+func bolt(from: Vector3, v: Vector3, hurts: float, kind_: int, r: float, life: float, grav: float, a: float, b: float) -> void:
+	horde.bolt(from, v, hurts, kind_, r, life, grav, a, b)
+	var by: int = _type_at(horde.nearest(from, 2.0))
+	if by > 0:
+		_bolts.append([time, from, v, life, by])
+		if _bolts.size() > 48:
+			_bolts.pop_front()
+	note_threat({"shape": "bolt", "p": from, "v": Vector3(v.x, 0, v.z), "r": r + 0.45, "fire": time, "until": time + life, "hurts": hurts, "kind": kind_, "src": ((str(boss.f()["name"]) + ":" + boss.state) if boss != null else "night") + "/bolt"})
+
+
+func stare(from: Vector3, secs: float, life: float) -> void:
+	note_threat({"shape": "stare", "p": from, "r": 999.0, "fire": time + secs, "until": time + secs + life, "hurts": 1.0, "kind": 0, "loud": true})
+
+
+func note_threat(t: Dictionary) -> void:
+	threat_n += 1
+	t["id"] = threat_n
+	t["born"] = time
+	if not t.has("src"):
+		t["src"] = (str(boss.f()["name"]) + ":" + boss.state) if boss != null else ("lesson" if lesson else "night")
+	t["out"] = ""
+	t["near"] = threat_inside(t, hero.pos, time, 2.0 if t["shape"] == "bolt" else 9.0) if hero != null else false
+	threats.append(t)
+
+
+func threat_danger(t: Dictionary) -> bool:
+	if t["shape"] != "disc":
+		return true
+	return float(t["hurts"]) > 0.0 or float(t["r"]) < 12.0 and int(t["kind"]) % 16 != 4
+
+
+func threat_inside(t: Dictionary, at: Vector3, when: float, pad: float = 0.0) -> bool:
+	var p: Vector3 = t["p"]
+	match str(t["shape"]):
+		"disc":
+			if int(t["kind"]) & 16 and absf(at.y - p.y) > 3.5:
+				return false
+			return Vector2(at.x - p.x, at.z - p.z).length() < float(t["r"]) + pad
+		"sweep":
+			var v: Vector3 = t["v"]
+			var c: Vector3 = p + v * clampf(when - float(t["fire"]), 0.0, float(t["until"]) - float(t["fire"]))
+			return Vector2(at.x - c.x, at.z - c.z).length() < float(t["r"]) + pad
+		"lane":
+			var d: = Vector2(sin(float(t["yaw"])), cos(float(t["yaw"])))
+			var o: = Vector2(at.x - p.x, at.z - p.z)
+			var along: float = o.dot(d)
+			return along > -1.0 - pad and along < float(t["far"]) + pad and absf(o.cross(d)) < float(t["r"]) + pad
+		"beam":
+			if at.y > horde.ground(at.x, at.z) + 3.4:
+				return false
+			var o: = Vector2(at.x - p.x, at.z - p.z)
+			var turn: float = float(t["spin"]) * (when - float(t["stamp"]))
+			for a: float in t["angles"]:
+				var d: = Vector2(sin(a + turn), cos(a + turn))
+				var along: float = o.dot(d)
+				if along > 0.0 and along < float(t["len"]) and absf(o.cross(d)) < float(t["r"]) + pad:
+					return true
+			return false
+		"bolt":
+			var c: Vector3 = p + (t["v"] as Vector3) * (when - float(t["born"]))
+			return Vector2(at.x - c.x, at.z - c.z).length() < float(t["r"]) + pad
+		"stare":
+			return true
+	return false
+
+
+func _counts(t: Dictionary) -> bool:
+	return t["shape"] != "stare" and (float(t["hurts"]) > 0.0 or t["shape"] != "disc" or bool(t.get("counts", false)))
+
+
+func _threat_tick() -> void:
+	if threats.is_empty() or hero == null:
+		return
+	var keep: Array = []
+	for t: Dictionary in threats:
+		if float(t["until"]) < time - 0.5:
+			if t["out"] == "" and bool(t["near"]) and _counts(t):
+				_threat_end(t, "dodged")
+			continue
+		keep.append(t)
+		if t["out"] != "" or time < float(t["fire"]) or time > float(t["until"]) + 0.02 or not _counts(t):
+			continue
+		if not t["near"] and threat_inside(t, hero.pos, time, 2.0 if t["shape"] == "bolt" else 9.0):
+			t["near"] = true
+		if hero.alive and threat_inside(t, hero.pos, time):
+			if t["shape"] in ["lane", "beam"]:
+				if not last_hurt.is_empty() and float(last_hurt["t"]) >= maxf(float(t["fire"]), time - 0.05):
+					_threat_end(t, "hit")
+			else:
+				_threat_end(t, "iframe" if hero.safe > 0.0 else "hit")
+	threats = keep
+
+
+var volley: int = 0
+var loop_told: bool = false
+var _volley_paid: int = 0
+func _threat_end(t: Dictionary, how: String) -> void:
+	t["out"] = how
+	if how == "dodged" and (int(t["kind"]) & Boss.CUT) != 0 and int(t.get("volley", 0)) != _volley_paid and hero.alive:
+		_volley_paid = int(t["volley"])
+		hero.flow = minf(1.0, hero.flow + 0.15)
+		for j: int in 2:
+			if hero.left[j] < hero.charges(j):
+				hero.waits[j] -= 1.0
+	var k: String = str(t["src"])
+	if not threat_out.has(k):
+		threat_out[k] = {"dodged": 0, "hit": 0, "iframe": 0, "first": "", "seq": []}
+	threat_out[k][how] += 1
+	var seq: Array = threat_out[k]["seq"]
+	if seq.size() < 40:
+		seq.append(how.left(1))
+
+
+
+const PICKS_LATE: bool = false
+const KEY_NIGHTS: int = 1
+const GROUND_FROM: int = 1
+const GROUND_EVERY: int = 2
+const GROUND_ARM: float = 0.4
+const PAIR_PICK: float = 0.35
+const PAIR_FREE: float = 0.15
+const GUMBALL_ITEM: float = 0.3
+var _ground_n: int = 0
+var ground_taken: int = 0
+const KEY_TAKEN: float = 1.4
+const TILT_SLOW: float = 1.5
+var item_from: String = ""
+var _pick_from: String = ""
+var _offered: PackedStringArray = []
+var _angry: float = 0.0
+var _key_step: int = 0
+var keys_offered: int = 0
+var key_offered: PackedStringArray = []
+var do_fired: Dictionary = {}
+static var _do_log: int = -1
+
+
+func _picks_now() -> bool:
+	return PICKS_LATE and (deep() >= 1 or loops > 0) and only.is_empty()
+
+
+func _ground_now() -> bool:
+	return (deep() >= GROUND_FROM or loops > 0) and only.is_empty()
+
+
+func _ground_pick(at: Vector3, low: int, from: String) -> void:
+	var g: int = _ground_n
+	_ground_n += 1
+	var a: String = random_item(low, RARE_W, PAIR_PICK)
+	var b: String = a
+	for tries: int in 20:
+		b = random_item(low, RARE_W, PAIR_PICK)
+		if b != a:
+			break
+	var side: Vector3 = Vector3(hero.pos.z - at.z, 0, at.x - hero.pos.x)
+	side = side.normalized() if side.length() > 0.1 else Vector3.RIGHT
+	for k: int in 2:
+		var p: Vector3 = at + side * (2.2 if k == 0 else -2.2)
+		p.y = horde.ground(p.x, p.z)
+		_offer_at(p, a if k == 0 else b, g, from)
+
+
+func _offer_at(p: Vector3, id: String, g: int, from: String) -> void:
+	var mi: MeshInstance3D = World.single("i_" + str(Db.item(id).get("pic", id)))
+	mi.position = p + Vector3(0, 1.2, 0)
+	mi.scale = Vector3.ONE * 0.8
+	(mi.material_override as ShaderMaterial).set_shader_parameter("bounce", 0.0)
+	add_child(mi)
+	horde.burst(mi.position, 2, 10, 4.0, Color("ffe08a"), 0.22, 0.5)
+	things.append({"kind": "offer", "at": p, "node": mi, "used": false, "wait": GROUND_ARM, "n": 0, "item": id, "group": g, "from": from})
+
+
+
+func nights_before() -> int:
+	var p: Variant = get_parent().get("progress") if get_parent() != null else null
+	return int(p.get("runs")) if p is Object and p.get("runs") != null else 0
+
+
+func _source_of(id: String) -> String:
+	if _offered.has(id):
+		_offered = []
+		return _pick_from
+	if Db.at(Db.ITEMS, id) < 0:
+		return "free:other"
+	var d: Dictionary = Db.item(id)
+	if int(d["r"]) == Db.DEVIL:
+		return "deal"
+	if int(d["r"]) == Db.ANGEL:
+		return "angel"
+	if int(d["r"]) == Db.RELIC:
+		return "relic"
+	return "card" if d.has("trick") else "free:other"
+
+
+func has_key() -> bool:
+	for i: String in items:
+		if bool(Db.item(i).get("keystone", false)):
+			return true
+	return false
+
+
+func _key_card() -> String:
+	var bag: Array = Db.ITEMS.filter(func(d: Dictionary) -> bool: return bool(d.get("keystone", false)) and (not d.has("dare") or opened.has(d["dare"])))
+	if bag.is_empty():
+		return ""
+	var liked: Array = Db.LIKES.get(hero.data["id"], [])
+	var want: String = ""
+	if rng.randf() < 0.5 and not liked.is_empty():
+		want = liked[rng.randi() % liked.size()]
+	else:
+		var most: int = 0
+		var by: Dictionary = {}
+		for i: String in items:
+			var k: String = Db.kind(i)
+			if k.is_empty():
+				continue
+			by[k] = int(by.get(k, 0)) + int(items[i])
+			if int(by[k]) > most:
+				most = int(by[k])
+				want = k
+		if want.is_empty() and not liked.is_empty():
+			want = liked[rng.randi() % liked.size()]
+	var same: Array = bag.filter(func(d: Dictionary) -> bool: return Db.kind(d["id"]) == want)
+	var from: Array = same if not same.is_empty() else bag
+	return from[rng.randi() % from.size()]["id"]
+
+
+func _key_into(where: String) -> void:
+	if picks.is_empty() or not only.is_empty() or has_key() or nights_before() < KEY_NIGHTS:
+		return
+	if where == "boss" and _key_step != 0:
+		return
+	if where == "chest":
+		if _key_step != 1 or deep() != 2:
+			return
+		_key_step = 2
+	var id: String = _key_card()
+	for tries: int in 6:
+		if co == null or id != "moonstruck":
+			break
+		id = _key_card()
+	if co != null and id == "moonstruck":
+		return
+	if id.is_empty() or picks.has(id):
+		return
+	if where == "boss":
+		_key_step = 1
+	if picks.size() < 3:
+		picks.append(id)
+	else:
+		picks[2] = id
+	keys_offered += 1
+	key_offered.append(id)
+
+
+func _key_power() -> float:
+	var k: float = 1.0
+	if items.has("featherweight"):
+		k *= 0.5 if hero.grounded else 2.0
+	if items.has("fulltilt"):
+		k *= clampf(hero.v_flat() / 9.0, 0.5, 2.5)
+	return k
+
+
+func keystone_taken_mul() -> float:
+	var k: float = 1.0
+	if items.has("fulltilt") and hero.v_flat() < stat["speed"] * 0.95:
+		k *= TILT_SLOW
+	if _angry > 0.0:
+		k *= KEY_TAKEN
+	return k
+
+
+func hit_cap() -> float:
+	var c: float = 9.0
+	if items.has("halo"):
+		c = 0.15 * pow(0.8, much("halo") - 1)
+	if items.has("thickskin"):
+		c = minf(c, 0.08)
+	return c
+
+
+func piper(k: float) -> float:
+	return k if items.has("piedpiper") else 1.0
+
+
+func did(id: String) -> void:
+	do_fired[id] = int(do_fired.get(id, 0)) + 1
+	if _do_log < 0:
+		_do_log = int(OS.get_cmdline_user_args().has("--dolog"))
+	if _do_log > 0 and int(do_fired[id]) == 1:
+		print("DO %s t=%.1f" % [id, time])

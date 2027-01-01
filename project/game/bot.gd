@@ -12,6 +12,18 @@ var _turn_t: float = 0.0
 var _stuck: float = 0.0
 var _last: = Vector3.ZERO
 var _yaw: float = 0.0
+const Persona = preload("res://game/persona.gd")
+var human: Persona = null
+
+
+func _init() -> void:
+	var a: PackedStringArray = OS.get_cmdline_user_args()
+	var i: int = a.find("--profile")
+	var n: String = a[i + 1] if i >= 0 and i + 1 < a.size() else OS.get_environment("WWM_PROFILE")
+	var j: int = a.find("--seed")
+	if not n.is_empty():
+		var k: int = a.find("--hero")
+		human = Persona.new(n, self, hash([int(a[j + 1]) if j >= 0 and j + 1 < a.size() else 1, a[k + 1] if k >= 0 and k + 1 < a.size() else ""]))
 
 
 func think(run: Run, inp: LocalInput) -> Dictionary:
@@ -19,6 +31,8 @@ func think(run: Run, inp: LocalInput) -> Dictionary:
 	var dt: float = 1.0 / 60.0
 	if racing:
 		return _race(run, inp)
+	if human != null:
+		return human.think(run, inp)
 	var away: = Vector3.ZERO
 	for id: int in run.horde.nearest_n(h.pos + Vector3(0, 0.8, 0), 6.0, 14):
 		var v: Vector3 = h.pos - run.horde.foe_pos(id)
@@ -159,12 +173,19 @@ func _want(run: Run) -> Vector3:
 
 
 
+func pick_wish(run: Run) -> int:
+	return human.pick_wish(run) if human != null else randi() % 3
+
+
 func pick(run: Run) -> int:
+	if human != null:
+		_tools(run)
+		return human.pick(run)
 	var best: int = 0
 	var score: float = -1.0
 	for i: int in run.offers.size():
 		var o: Dictionary = run.offers[i]
-		var s: float = float(o["rarity"]) + {"evolve": 9.0, "new": 2.6, "weapon": 2.6, "charm": 1.2, "habit": 1.4, "knack": 2.0}.get(o["kind"], 0.0) + run.rng.randf() * 0.8
+		var s: float = float(o["rarity"]) + {"evolve": 9.0, "new": 2.6, "weapon": 2.6, "charm": 1.2, "habit": 1.4, "knack": 2.0, "item": 1.6}.get(o["kind"], 0.0) + run.rng.randf() * 0.8
 		if (o["lines"] as Array if o["lines"] is Array else Array(o["lines"])).any(func(l: String) -> bool: return l.contains(" needs this to become ")):
 			s += 2.0
 		if s > score:
@@ -174,7 +195,27 @@ func pick(run: Run) -> int:
 
 
 
+# AD-21: the persona may reroll a weak hand, then banish a quiet weapon's card when it is on the page.
+func _tools(run: Run) -> void:
+	if not run.tools_shown():
+		return
+	if run.can_reroll() and human.wants_reroll(run):
+		run.reroll()
+	if run.banishes_left <= 0:
+		return
+	var b: String = human.wants_banish(run)
+	if b.is_empty():
+		return
+	for i: int in run.offers.size():
+		if str(run.offers[i]["id"]) == b and str(run.offers[i]["kind"]) in ["weapon", "new"]:
+			run.banish(i)
+			return
+
+
+
 func pick_item(run: Run) -> String:
+	if human != null:
+		return human.pick_item(run)
 	if OS.has_environment("WWM_CARELESS"):
 		return run.picks[0]
 	var best: String = run.picks[0]

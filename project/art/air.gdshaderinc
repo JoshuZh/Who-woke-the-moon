@@ -48,3 +48,17 @@ bool window(vec3 w, vec3 eye, vec2 px, float wide) {
 	float off = length(w - eye - d * t), r = 0.2 + wide * clamp(t / far, 0.0, 1.0);
 	return off / r < 0.80 + 0.26 * sieve(px);
 }
+
+// Props only: a wider window that reaches down to the feet, and nothing big right in front of the lens.
+bool prop_window(vec3 w, vec3 eye, vec2 px, float wide) {
+	float s = sieve(px);
+	float near = length(w - eye);
+	if (near < 5.0 && s > smoothstep(2.0, 5.0, near)) return true;          // within 5 m of the lens it thins out by the same sieve, gone at 2 m (foreground bears and mounds)
+	vec3 to = hero_at + vec3(0.0, 0.7, 0.0) - eye;
+	float far = max(length(to), 0.01);
+	vec3 d = to / far;
+	float t = dot(w - eye, d);
+	if (t > far - 0.6 || w.y < hero_at.y - 0.3) return false;          // behind the hero, or under its feet: keep
+	float off = length(w - eye - d * t), r = 0.45 + wide * clamp(t / far, 0.0, 1.0);
+	return off / r < 0.85 + 0.30 * s;          // a soft screen of dots at the edge, so you still see where the prop is
+}

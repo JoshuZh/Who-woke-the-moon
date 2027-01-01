@@ -69,7 +69,7 @@ func step(dt: float) -> void:
 	var p: PackedVector3Array = places()
 	var full: bool = run.hero.act == "toot"
 	var size: float = run.stat["size"]
-	var hit: float = 9.0 * (3.0 if full else 1.0) * run.power()
+	var hit: float = 9.0 * (3.0 if full else 1.0) * run.power() * run.piper(1.5)
 	for i: int in range(_turn, p.size(), 12):
 		run.horde.area(p[i] + Vector3(0, 0.5, 0), 1.35 * size, hit, Quirk.OWN if i < cars else Oddments.OWN, 5.0)
 	if _wait <= 0.0 and p.size() > 6 and run.quirk.id == "toot":

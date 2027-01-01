@@ -49,7 +49,7 @@ func secs(of: String = "") -> float:
 func take(what: String) -> String:
 	var was: String = id
 	id = what
-	wait = minf(wait, 1.0)
+	wait = minf(wait, 1.0) if was.is_empty() else maxf(wait, 1.0)
 	return was
 
 

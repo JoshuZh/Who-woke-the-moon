@@ -40,6 +40,8 @@ func setup(r: Run) -> void:
 func gather() -> void:
 	all.clear()
 	_next = 45.0 if run.deep() == 0 else 25.0
+	if run.early and run.time < 100.0:
+		_next = maxf(_next, 100.0 - run.time)
 
 
 func kinds() -> Array:
@@ -54,9 +56,11 @@ func step(dt: float) -> void:
 		_next -= dt
 		if _next <= 0.0:
 			_next = run.rng.randf_range(26.0, 40.0) / float(run.level_def["pace"])
-			if all.size() < 2 + run.deep():
+			if _one_goal():
+				_next = 6.0
+			elif all.size() < 2 + run.deep():
 				var list: Array = kinds()
-				if _last == THIEF or run.time < 80.0:
+				if _last == THIEF or run.time < (150.0 if run.early else 80.0):
 					list.erase(THIEF)
 				_last = list[run.rng.randi() % list.size()]
 				come(_last)
@@ -70,6 +74,8 @@ func step(dt: float) -> void:
 		if not here.has(id):
 			_gone(all[id], host)
 			all.erase(id)
+	if host and run.early and run.time < 180.0 and not all.is_empty():
+		run.hold_side(4.0)
 	_tick -= dt
 	var now: bool = _tick <= 0.0
 	if now:
@@ -98,6 +104,10 @@ func step(dt: float) -> void:
 			BROLLY: _brolly(id, d, now, host)
 			YAWNER: _yawner(id, d, dt, far, host)
 			MIRROR: _mirror(id, d, dt, host)
+
+
+func _one_goal() -> bool:
+	return run.early and run.time < 180.0 and run.goals_now() > 0
 
 
 func come(kind: int) -> int:
@@ -266,7 +276,7 @@ func _yawner(id: int, d: Dictionary, dt: float, far: float, host: bool) -> void:
 			var hurts: float = float(Db.FOES[YAWNER]["dmg"]) * run.foe_dmg()
 			for k: int in 14:
 				var a: float = TAU * k / 14.0
-				horde.bolt(d["at"], Vector3(sin(a), 0.0, cos(a)) * 11.0, hurts, 5, 0.42, 3.0, 0.0, 0.0, 0.0)
+				run.bolt(d["at"], Vector3(sin(a), 0.0, cos(a)) * 11.0, hurts, 5, 0.42, 3.0, 0.0, 0.0, 0.0)
 	elif d["since"] > 3.6:
 		d["since"] = -1.0
 		d["t"] = 0.0
@@ -289,7 +299,7 @@ func _mirror(id: int, d: Dictionary, dt: float, host: bool) -> void:
 	if d["t"] > 2.4 and who[2] < 40.0:
 		d["t"] = 0.0
 		var v: Vector3 = who[0] + who[1] * 0.35 + Vector3(0, 1.0, 0) - d["at"]
-		horde.bolt(d["at"], v.normalized() * 15.0, float(Db.FOES[MIRROR]["dmg"]) * run.foe_dmg(), 2, 0.42, 4.0, 0.0, 0.0, 0.0)
+		run.bolt(d["at"], v.normalized() * 15.0, float(Db.FOES[MIRROR]["dmg"]) * run.foe_dmg(), 2, 0.42, 4.0, 0.0, 0.0, 0.0)
 		Sfx.busy("shoot", 1.4, -6.0, d["at"])
 
 

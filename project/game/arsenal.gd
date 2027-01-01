@@ -69,7 +69,7 @@ func shares() -> Array:
 		all -= n
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
 	if all > 1.0:
-		out.append(["hamper", all])
+		out.append(["rest", all])
 	return out
 
 
@@ -94,7 +94,7 @@ func shoot(p: Vector3, v: Vector3, d: Dictionary) -> void:
 
 
 
-const EVEN: Dictionary = {"honk": 0.6, "torch": 0.45, "bubble": 0.8, "wool": 0.8, "banana": 1.5, "spoon": 1.35, "mitts": 1.5, "mousetrap": 1.2, "cymbals": 1.6, "bass": 1.25, "popgun": 1.8, "disco": 1.2}
+const EVEN: Dictionary = {"honk": 0.9, "torch": 0.45, "bubble": 0.8, "wool": 0.8, "banana": 1.5, "spoon": 1.35, "mitts": 1.5, "mousetrap": 1.2, "cymbals": 1.6, "bass": 1.25, "popgun": 1.8, "disco": 1.2}
 const WIDE: Dictionary = {"spoon": 1.35, "mitts": 1.35, "bass": 1.35, "cymbals": 1.3, "disco": 1.2, "mousetrap": 1.15, "popgun": 1.2}
 
 
@@ -125,7 +125,7 @@ func _learn(dt: float) -> void:
 
 
 func dmg(w: Dictionary) -> float:
-	return float(w.get("taught", 1.0)) * Knacks.might(w, run) * w["s"]["dmg"] * run.power() * (1.5 + 0.15 * run.star("eye") if w["evo"] else 1.0) * more(w, "dmg", 1.0) * w.get("more", 1.0) * w.get("pack", 1.0) * (float(EVEN.get(w["id"], 1.0)) if w["evo"] else 1.0)
+	return float(w.get("taught", 1.0)) * Knacks.might(w, run) * w["s"]["dmg"] * run.power() * (1.5 + 0.15 * run.star("eye") if w["evo"] else 1.0) * more(w, "dmg", 1.0) * w.get("more", 1.0) * w.get("pack", 1.0) * (float(EVEN.get(w["id"], 1.0)) if w["evo"] else 1.0) * _rule(w)
 func size(w: Dictionary) -> float:
 	return Knacks.reach(w, run) * w["s"]["size"] * run.stat["size"] * more(w, "size", 1.0) * (float(WIDE.get(w["id"], 1.0)) if w["evo"] else 1.0)
 func many(w: Dictionary) -> int:
@@ -174,6 +174,7 @@ func step(dt: float) -> void:
 	_dance(dt)
 	_shine(dt)
 	_snap(dt)
+	_brew(dt)
 
 
 
@@ -271,13 +272,16 @@ func _spoon(w: Dictionary, k: int) -> bool:
 	var d: Vector3 = aim(r + 1.5)
 	if d == Vector3.ZERO:
 		return false
+	var throw: bool = more(w, "do_throw", 0.0) > 0.0 and int(w["n"]) % 3 == 2
+	if throw:
+		run.did("pudding")
 	for i: int in many(w):
 		later(i * 0.16, func() -> void:
 			var v: Vector3 = d if i % 2 == 0 else - d
 			horde.cone(run.hero.pos, v, r, 0.05, dmg(w), k, 10.0)
 			_sweep(v, r, w["evo"])
 			Sfx.busy("swing", randf_range(0.9, 1.15), -6.0)
-			if w["evo"]:
+			if w["evo"] or throw and i == 0:
 				shoot(hero_mid() + v, v * 26.0 * run.stat["pspeed"], {"r": 1.1, "dmg": dmg(w) * 0.7, "life": 0.9, "pierce": 99, "kind": 6, "weapon": k, "knock": 7.0, "scale": 1.7 * run.stat["size"]}))
 	return true
 
@@ -304,11 +308,14 @@ func _bass(w: Dictionary, k: int) -> bool:
 	var r: float = size(w)
 	if not run.quirk.gun and horde.nearest(hero_mid(), r + 1.0) < 0:
 		return false
+	var stun: bool = more(w, "do_stun", 0.0) > 0.0
+	if stun:
+		run.did("drop")
 	for i: int in many(w) + int(w["evo"]):
 		later(i * 0.22, func() -> void:
 			var at: Vector3 = run.quirk.spot(18.0) if run.quirk.gun else run.hero.pos
 			horde.area(at + Vector3(0, 0.4, 0), r, dmg(w), k, 4.0)
-			if w["evo"]:
+			if w["evo"] or stun:
 				horde.daze(at, r, 0.35, 0.0)
 			run.fx.ring(at, r, Color("c08ae8"), 0.5)
 			Sfx.busy("bass", randf_range(0.95, 1.05), -5.0))
@@ -346,6 +353,8 @@ func _crackers(w: Dictionary, k: int) -> bool:
 			var t: float = clampf(Vector2(to.x, to.z).length() / (15.0 * run.stat["pspeed"]), 0.35, 1.1)
 			var v: = Vector3(to.x / t, to.y / t + 0.5 * 22.0 * t, to.z / t)
 			shoot(hero_mid(), v, {"r": 0.35, "dmg": dmg(w), "life": 2.2, "grav": 22.0, "blast": size(w), "flags": H["BLAST"], "kind": 1, "weapon": k, "knock": 7.0, "scale": 1.3 * run.stat["size"], "forks": 5 if w["evo"] else 0})
+			if more(w, "do_fire", 0.0) > 0.0:
+				later(t, _relight.bind(w, k, at))
 			Sfx.busy("lob", randf_range(0.9, 1.15), -10.0))
 	return any
 
@@ -374,6 +383,13 @@ func _cymbals(w: Dictionary, k: int) -> bool:
 				Sfx.busy("cymbal", randf_range(0.95, 1.1), -10.0))
 		w["t"] = 0.0
 		return true
+	if more(w, "do_throw", 0.0) > 0.0 and int(w["n"]) % 3 == 2:
+		var out: PackedVector3Array = ways(20.0, n)
+		if not out.is_empty():
+			run.did("circus")
+		for i: int in out.size():
+			later(i * 0.12, func() -> void:
+				shoot(hero_mid(), out[i] * 26.0 * run.stat["pspeed"], {"r": 0.62 * run.stat["size"], "dmg": dmg(w), "life": 2.6 * run.stat["dur"], "flags": H["RETURN"], "kind": 3, "weapon": k, "knock": 5.0, "scale": 1.25 * run.stat["size"], "dist": 20.0}))
 	for ring: int in (2 if w["evo"] else 1):
 		for i: int in n:
 			shoot(hero_mid(), Vector3.ZERO, {"r": 0.85 * run.stat["size"], "dmg": dmg(w), "life": life, "flags": H["ORBIT"], "kind": 3, "weapon": k, "knock": 1.0, "tick": 0.3, "ang": TAU * i / n + w["n"] * 0.6, "dist": size(w) * (1.0 if ring == 0 else 1.75), "spin": (3.6 if ring == 0 else -2.6) * run.stat["pspeed"], "scale": 1.25 * run.stat["size"]})
@@ -455,6 +471,10 @@ func _kettle(w: Dictionary, k: int) -> bool:
 		any = true
 		at.y = horde.ground(at.x, at.z)
 		horde.fire(at, Vector3.ZERO, {"r": r, "dmg": dmg(w), "life": w["s"]["life"] * run.stat["dur"], "flags": H["PUDDLE"], "kind": 7, "weapon": k, "tick": 0.4})
+		if more(w, "do_heal", 0.0) > 0.0:
+			_steam.append([at, r, run.time + float(w["s"]["life"]) * run.stat["dur"]])
+			if _steam.size() > 12:
+				_steam.remove_at(0)
 		if w["evo"]:
 			horde.daze(at, r, 0.0, 3.0)
 	if any:
@@ -539,8 +559,14 @@ func _torch(w: Dictionary, k: int) -> bool:
 	var r: float = size(w) * (1.2 if w["evo"] else 1.0)
 	if horde.nearest(run.hero.pos, r + 4.0) < 0:
 		return false
+	var lull: bool = more(w, "do_sleep", 0.0) > 0.0 and run.time >= _lull
+	if lull:
+		_lull = run.time + 0.8
+		run.did("highbeam")
 	for v: Vector3 in _rays(w):
 		horde.cone(run.hero.pos, v, r, 0.93, dmg(w), k, 1.6)
+		if lull:
+			horde.daze(run.hero.pos + v * r * 0.6, r * 0.45, 1.2, 0.0)
 	return true
 
 
@@ -608,10 +634,13 @@ func _popgun(w: Dictionary, k: int) -> bool:
 	if to.is_empty():
 		return false
 	var n: int = many(w) + (2 if w["evo"] else 0)
+	var pop: bool = more(w, "do_blast", 0.0) > 0.0
+	if pop:
+		run.did("poppop")
 	for i: int in n:
 		later(i * 0.06, func() -> void:
 			var d: Vector3 = (run.quirk.way() if run.quirk.gun else to[0]).rotated(Vector3.UP, 0.075 * ceilf(i * 0.5) * (1.0 if i % 2 == 0 else -1.0))
-			shoot(hero_mid() + d * 0.5, d * 46.0 * run.stat["pspeed"], {"r": 0.42 * size(w), "dmg": dmg(w), "life": 0.9, "pierce": int(w["s"]["pierce"]), "flags": H["BLAST"] if w["evo"] else 0, "blast": 2.4 * size(w) if w["evo"] else 0.0, "kind": SHOTS.find("cork"), "weapon": k, "knock": 7.0, "scale": 1.35 * size(w)})
+			shoot(hero_mid() + d * 0.5, d * 46.0 * run.stat["pspeed"], {"r": 0.42 * size(w), "dmg": dmg(w), "life": 0.9, "pierce": int(w["s"]["pierce"]), "flags": H["BLAST"] if w["evo"] or pop else 0, "blast": 2.4 * size(w) if w["evo"] else 2.0 * size(w) if pop else 0.0, "kind": SHOTS.find("cork"), "weapon": k, "knock": 7.0, "scale": 1.35 * size(w)})
 			horde.burst(hero_mid() + d * 0.9, 0, 3, 3.0, Color(1, 1, 1, 0.8), 0.4, 0.25)
 			Sfx.busy("pop", randf_range(0.65, 0.8), -5.0))
 	return true
@@ -683,10 +712,17 @@ func _snap(dt: float) -> void:
 	if _traps.is_empty():
 		return
 	var w: Dictionary = find("mousetrap")
+	var bait: bool = not w.is_empty() and more(w, "do_pull", 0.0) > 0.0
 	for i: int in range(_traps.size() - 1, -1, -1):
 		var t: Dictionary = _traps[i]
 		t["wait"] -= dt
 		t["t"] -= dt
+		if bait and t["wait"] <= 0.0:
+			t["pull"] = float(t.get("pull", 0.0)) - dt
+			if float(t["pull"]) <= 0.0:
+				t["pull"] = 0.5
+				horde.pull(t["at"], 6.0, 8.0)
+				run.did("bait")
 		if t["wait"] <= 0.0 and not w.is_empty() and horde.nearest(t["at"] + Vector3(0, 0.5, 0), 1.5) >= 0:
 			var r: float = size(w) * (1.35 if w["evo"] else 1.0)
 			horde.area(t["at"], r, dmg(w), Db.at(Db.WEAPONS, "mousetrap"), 5.0)
@@ -706,3 +742,90 @@ func gather() -> void:
 	for t: Dictionary in _traps:
 		(t["node"] as Node).queue_free()
 	_traps.clear()
+
+
+
+const SOFT_KEY: PackedStringArray = ["honk", "spoon", "bass", "cymbals", "disco", "torch", "mitts", "kettle", "mousetrap", "wool"]
+const FIRES: int = 6
+var _lull: float = 0.0
+var _steam: Array = []
+var _fires: PackedFloat32Array = []
+var _sip: float = 0.0
+var _slid_t: float = 0.0
+
+
+func _rule(w: Dictionary) -> float:
+	var k: float = 1.0
+	if run.items.has("ricochet") and SOFT_KEY.has(str(w["id"])):
+		k *= 0.6
+	if run.items.has("piedpiper"):
+		k *= 0.65
+	return k
+
+
+static func soft(c: Color) -> Color:
+	return Color(c, minf(c.a, 0.6) * (0.5 if bool(Options.get_value("calm")) else 1.0))
+
+
+func _relight(w: Dictionary, k: int, at: Vector3) -> void:
+	var live: PackedFloat32Array = []
+	for t: float in _fires:
+		if t > run.time:
+			live.append(t)
+	_fires = live
+	if _fires.size() >= FIRES or not run.hero.alive:
+		return
+	var life: float = 2.5 * run.stat["dur"]
+	_fires.append(run.time + life)
+	horde.fire(Vector3(at.x, horde.ground(at.x, at.z), at.z), Vector3.ZERO, {"r": size(w) * 0.8, "dmg": dmg(w) * 0.15, "life": life, "flags": H["PUDDLE"], "kind": SHOTS.find("lava"), "weapon": k, "tick": 0.35})
+	run.did("relight")
+
+
+func _brew(dt: float) -> void:
+	if _steam.is_empty():
+		return
+	_sip -= dt
+	if _sip > 0.0:
+		return
+	_sip = 0.3
+	var p: Vector3 = run.hero.pos
+	for i: int in range(_steam.size() - 1, -1, -1):
+		var s: Array = _steam[i]
+		if float(s[2]) <= run.time:
+			_steam.remove_at(i)
+		elif Vector2(p.x - s[0].x, p.z - s[0].z).length() < float(s[1]):
+			run.hero.heal(run.stat["hp"] * 0.006)
+			run.did("brew")
+			return
+
+
+func side_bananas() -> void:
+	var w: Dictionary = find("banana")
+	if w.is_empty() or more(w, "do_slide", 0.0) <= 0.0 or run.time - _slid_t < 0.4:
+		return
+	_slid_t = run.time
+	var k: int = Db.at(Db.WEAPONS, "banana")
+	var big: float = size(w) * (1.6 if w["evo"] else 1.0)
+	var sp: float = 20.0 * run.stat["pspeed"]
+	for side: float in [PI * 0.5, - PI * 0.5]:
+		var v: Vector3 = run.hero.face.rotated(Vector3.UP, side)
+		shoot(hero_mid(), v * sp, {"r": 0.6 * big, "dmg": dmg(w), "life": 2.6 * run.stat["dur"], "flags": H["RETURN"], "kind": 4, "weapon": k, "knock": 3.0, "scale": 1.35 * big, "dist": sp})
+	Sfx.busy("whoosh", randf_range(1.1, 1.25), -8.0)
+	run.did("slippery")
+
+
+func hop_punch() -> void:
+	var w: Dictionary = find("mitts")
+	if w.is_empty() or more(w, "do_hop", 0.0) <= 0.0:
+		return
+	var k: int = Db.at(Db.WEAPONS, "mitts")
+	var r: float = size(w)
+	var f: Vector3 = Vector3(run.hero.face.x, 0, run.hero.face.z).normalized()
+	if f == Vector3.ZERO:
+		f = Vector3.FORWARD
+	for side: float in [1.0, -1.0]:
+		var v: Vector3 = f * side
+		horde.cone(run.hero.pos, v, r, 0.55, dmg(w), k, 14.0)
+		_punch(v, r, side)
+	Sfx.busy("slam", randf_range(1.6, 1.9), -9.0)
+	run.did("montage")

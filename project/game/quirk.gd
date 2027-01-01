@@ -21,7 +21,13 @@ const MENDS: float = 90.0
 const NERVE_MOST: int = 25
 const NERVE_DMG: float = 0.07
 
-const BRIGHT: float = 1.3
+const BRIGHT: float = 0.75
+const WAX_BASE: float = 0.10
+const WAX_HP: float = 0.0008
+const TOOT_CARS: int = 2
+const TOOT_SOAK: float = 0.65
+const CAR_BASE: int = 9
+const CAR_STEP: int = 4
 const MELTS: float = 0.013
 const STUB: float = 0.4
 
@@ -67,9 +73,9 @@ func setup(r: Run) -> void:
 	if id == "tuck":
 		tuck = Tortoise.new(r)
 	if id == "toot":
-		train.cars = 3
+		train.cars = TOOT_CARS
 	if id == "shep":
-		flock.many = 4
+		flock.many = 6
 	if id == "ben":
 		hero.dodged.connect(func() -> void: brave(2))
 
@@ -81,7 +87,7 @@ func power() -> float:
 	match id:
 		"bill": return FOCUS + STREAK * streak
 		"bruno": return 1.0 + GRUDGE_DMG * grudge
-		"toot": return 1.0 + 0.35 * heat
+		"toot": return 1.0 + 0.25 * heat
 		"ben": return 1.6 + 0.3 * (shells_most() - shells()) + NERVE_DMG * nerve
 		"wick": return 1.0 + BRIGHT * maxf(0.0, 1.0 - part())
 		"tuck": return Tortoise.SOFT
@@ -155,7 +161,7 @@ func taken(d: float, raw: float, kind: int = 0) -> float:
 		"toot":
 			if train.cars > 0 and d > run.stat["hp"] * 0.1:
 				_lose_car()
-				return d * 0.35
+				return d * TOOT_SOAK
 		"ben":
 			_crack()
 			return SHELL
@@ -315,7 +321,7 @@ func pick(reach: float, cosine: float) -> int:
 
 func died() -> void:
 	if id == "wick" and hero.alive:
-		hero.hp = minf(run.stat["hp"], hero.hp + 0.15 + run.stat["hp"] * 0.0011)
+		hero.hp = minf(run.stat["hp"], hero.hp + WAX_BASE + run.stat["hp"] * WAX_HP)
 	if id == "ben" and hero.alive and hero.hp < run.stat["hp"]:
 		var bit: float = minf(SHELL / MENDS, _glue)
 		_glue -= bit
@@ -347,7 +353,7 @@ func next_lamb() -> int:
 
 
 func next_car() -> int:
-	return 8 + 3 * train.cars
+	return CAR_BASE + CAR_STEP * train.cars
 
 
 
@@ -407,6 +413,7 @@ func first() -> void:
 		"bill":
 			hero.act = "bill"
 			hero.skill_on = 2.2 * run.stat["dur"]
+			hero.guard(0.8)
 			marks.clear()
 			Sfx.play("gong", 1.8, -6.0)
 			run.say("High Noon: look at everybody")

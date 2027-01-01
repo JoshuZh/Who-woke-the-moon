@@ -1,6 +1,6 @@
 # 3.6.0 co-op: two-PC checklist
 
-Both PCs on the 3.6.0 build (co-op version "16"). A 3.5 PC must be told "You need the same version of the game". One line per change. Tick each one.
+Both PCs on the same build. 3.7.0 uses co-op version "17", so a 3.6.0 or 3.5 PC must be told "You need the same version of the game". One line per change. Tick each one.
 
 - [ ] **A37 level bar past 15:** in a 2-player night, past level 15 the XP bar fills all the way to 100% before each level-up (it used to level up at about 60%).
 - [ ] **A38 levelling pace:** 2 players reach about level 15 in the first place, and at the same minute their level is within a few of a solo night on the same seed. The share is `const SHARE` in game/coop.gd (now 1.0; 0.2 made a 2-bot team level 4–6 levels ahead of solo). Also try 3 and 4 players, which were never tested.

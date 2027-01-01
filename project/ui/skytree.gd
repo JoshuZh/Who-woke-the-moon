@@ -257,8 +257,8 @@ func _words() -> void:
 		_names[f].text = "%s  %d%%" % [Stars.FIGURES[f][0], roundi(Stars.lit(f, progress.perks) * 100.0)] if _shut(f) == false else "In the full game"
 	var free: bool = Stars.opened(page, progress.perks)
 	var n: Vector2i = Stars.count(page, progress.perks)
-	_title.text = "Sky %d of %d:  %s" % [page + 1, Stars.PAGES.size(), Stars.PAGES[page][0]]
-	_story.text = _told if not _told.is_empty() else Stars.PAGES[page][1] if free else "This page only comes in the full game." if Edition.demo() else "The pages stick together. Light half the stars on page %d and this one comes loose." % page
+	_title.text = "The Night Sky, %d of %d:  %s" % [page + 1, Stars.PAGES.size(), Stars.PAGES[page][0]]
+	_story.text = _told if not _told.is_empty() else Stars.PAGES[page][1] if free else "This page only comes in the full game." if Edition.demo() else "The pages stick together. Light two stars in five on page %d and this one comes loose." % page
 	_story.add_theme_color_override("font_color", Kit.GOLD if not _told.is_empty() else Kit.PAPER)
 	_story.add_theme_font_size_override("font_size", 16 if page == 0 else 21)
 	_story.position = _at + (Vector2(300, 33) if page == 0 else Vector2(452, 76))
@@ -298,14 +298,31 @@ func _words() -> void:
 		_hint.text = "The end. The moon says thank you" if page == Stars.PAGES.size() - 1 else "In the full game there are more" if Edition.demo() else "Turn the page"
 		return
 	_hint.text = (Stars.FIGURES[s[0]][4] if Stars.lit(s[0], progress.perks) >= 1.0 else "") if cost < 0 else "In the full game" if _shut(s[0]) else "Light a star next to it first" if not open else "Not enough Zs yet" if cost > progress.zs else ("Press" if LocalInput.on_pad else "Click") + (" for level %d" % (have + 1) if many else " to light it")
+	var save_for: Array = progress.goal_line(progress.pinned) if progress.pinned.begins_with("hero:") else []
+	if not save_for.is_empty() and cost >= 0 and open and cost <= progress.zs:
+		_hint.text = "Saving for %s: %d of %d Zs" % [Db.hero(save_for[4])["name"], progress.zs, save_for[2]]
+		if _spend_ok == "!" + _now:
+			_price.text = "Spends %s's Zs. Press again" % Db.hero(save_for[4])["name"]
 
 
 func _shut(f: String) -> bool:
 	return Edition.demo() and not Stars.DEMO.has(f)
 
 
+var _spend_ok: String = ""
+
+
 func _light(id: String) -> void:
 	_look(id)
+	var save_for: Array = progress.goal_line(progress.pinned) if progress.pinned.begins_with("hero:") else []
+	var cost: int = progress.perk_price(id)
+	if not save_for.is_empty() and cost >= 0 and cost <= progress.zs and progress.zs - cost < int(save_for[2]) and _spend_ok != id:
+		_spend_ok = "!" + id
+		_words()
+		_spend_ok = id
+		Sfx.play("click", 0.8, -6.0)
+		return
+	_spend_ok = ""
 	if not progress.buy_perk(id):
 		Sfx.play("no", 1.0, -4.0)
 		return

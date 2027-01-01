@@ -69,14 +69,14 @@ func _plan() -> void:
 		func() -> float: return (float(_seen("one", hero.left[0] < hero.charges(0))) + float(_seen("two", hero.left[1] < hero.charges(1)))) / 2.0, func(_dt: float) -> void: _sheep(4))
 	_say("Smash down", func() -> String: return "Jump, then press %s. The higher you are, the harder you land." % _key("smash"),
 		func() -> float: return float(_seen("smash", hero.smashing)), func(_dt: float) -> void: _sheep(5))
-	_say("The moon opens its eyes", func() -> String: return "Now and then the moon looks, and everybody pretends to be asleep. Let go of everything and lie still. Or keep running and hit them while they can't fight back, but stay out of the light.",
+	_say("The moon opens her eyes", func() -> String: return "Now and then the moon looks, and everybody pretends to be asleep. Let go of everything and lie still. Or keep running and hit them while they can't fight back, but stay out of the light.",
 		func() -> float: return 1.0 if run.moon.pulls > _n else 0.4 if run.moon.down() else 0.0, func(_dt: float) -> void:
 			_sheep(12)
 			if not run.moon.down():
 				run.moon.begin(), func() -> void: _n = run.moon.pulls)
 	_say("Open a chest", func() -> String: return "Coins open chests, and chests hold items. Walk up to the one in front of you and press %s." % _key("use"),
 		func() -> float: return float(run.chests > _n and run.picks.is_empty()), func(_dt: float) -> void: run.coins = maxf(run.coins, run.chest_price() + 5.0), _chest)
-	_say("Watch for red", func() -> String: return "Red marks on the ground show where a blow lands, red arrows where somebody will run. Red spiky shots are theirs, yours have a blue edge. Get out of two red circles.",
+	_say("Watch the ground", func() -> String: return "Marks on the ground show where a blow lands, arrows where somebody will run. Spiky shots are theirs; yours are round. Get out of two marked circles.",
 		func() -> float: return _n / 2.0, _circles)
 	_say("The gong", func() -> String: return "In a real night you ring the gong when you feel strong. The boss comes, and beating it opens the way to the next dream. Don't wait too long: the moon wakes up slowly.",
 		func() -> float: return _t / 5.0)
@@ -177,7 +177,7 @@ func _chest() -> void:
 func _circles(_dt: float) -> void:
 	var tick: int = int(_t * 60.0)
 	if tick % 115 == 20:
-		run.horde.zone(run.hero.pos, 3.2, 1.6, 0.25, 6.0, 0)
+		run.zone(run.hero.pos, 3.2, 1.6, 0.25, 6.0, 0)
 		_flag["from"] = run.hero.hp
 		var a: float = randf() * TAU
 		run.fx.lane(run.hero.pos + Vector3(sin(a), 0, cos(a)) * 5.0 - Vector3(cos(a), 0, - sin(a)) * 9.0, a + PI * 0.5, 18.0, 2.0, 1.6)

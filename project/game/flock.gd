@@ -51,7 +51,7 @@ func step(dt: float, at: Vector3, alive: bool) -> void:
 			(gone["node"] as Node).queue_free()
 	_turn += 1
 	var h: Horde = run.horde
-	var might: float = HIT * run.skill_power() if mine else 0.0
+	var might: float = HIT * run.skill_power() * run.piper(1.5) if mine else 0.0
 	for i: int in all.size():
 		var l: Dictionary = all[i]
 		var p: Vector3 = l["at"]

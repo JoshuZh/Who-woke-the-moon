@@ -8,11 +8,13 @@ extends RefCounted
 const WHO: Dictionary = {
 	"baaron": {"at": 0.5, "to": "baaron2", "says": "You shaved him", "trick": true, "moves": {"zip": [5, 0.46, 38.0, 17.0, 2.6], "sneeze": [3, 9, 1.5, 3, 15.0], "rows": [4, 12.0, 3]}},
 	"scarecrow": {"at": 0.4, "bell": true, "to": "scarecrow2", "says": "The coat is moving", "trick": false, "moves": {"zip": [4, 0.6, 34.0, 24.0, 3.6], "spiral": [34, 0.1, 3, 11.0, 2], "call": ["raven", 9], "rain": [18, 0.17]}},
-	"bedthing": {"at": 0.5, "bell": true, "to": "bedthing2", "says": "It never needed the bed", "trick": true, "moves": {"claws": [5, 0.62], "hops": [3, 1.05, 6.0, 0], "sneeze": [4, 7, 1.1, 5, 14.0]}},
-	"oldtock": {"at": 0.34, "bell": true, "to": "oldtock2", "says": "He sprang a spring", "trick": true, "moves": {"hops": [5, 0.95, 5.6, 14], "ticktock": [6, 0.85], "spiral": [40, 0.09, 2, 12.0, 2], "zip": [3, 0.55, 32.0, 20.0, 3.0]}},
-	"jack": {"at": 0.34, "to": "jack2", "says": "Now he is out", "trick": false, "moves": {"hops": [6, 0.85, 5.0, 10], "sneeze": [5, 8, 1.7, 3, 14.0], "coil": [9, 0.42], "zip": [4, 0.5, 36.0, 18.0, 2.8]}},
+	"bedthing": {"at": 0.5, "bell": true, "to": "bedthing2", "says": "It never needed the bed", "trick": true, "moves": {"claws": [5, 0.62], "hops": [3, 1.25, 6.0, 0], "sneeze": [4, 7, 1.1, 5, 14.0]}},
+	"oldtock": {"at": 0.34, "bell": true, "to": "oldtock2", "says": "He sprang a spring", "trick": true, "moves": {"hops": [5, 1.2, 5.6, 14], "ticktock": [6, 0.85], "spiral": [40, 0.09, 2, 12.0, 2], "zip": [3, 0.55, 32.0, 20.0, 3.0]}},
+	"jack": {"at": 0.34, "to": "jack2", "says": "Now he is out", "trick": false, "moves": {"hops": [6, 1.1, 5.0, 10], "sneeze": [5, 8, 1.7, 3, 14.0], "coil": [9, 0.42], "zip": [4, 0.5, 36.0, 18.0, 2.8]}},
+	"claw": {"at": 0.5, "to": "claw", "says": "Tilt! Free play now", "trick": false, "late": true, "moves": {"claws": [5, 0.62], "zip": [4, 0.5, 36.0, 18.0, 2.8], "rain": [18, 0.17], "call": ["goldfish", 9]}},
 	"moon": {"at": 0.5, "to": "moon", "says": "This side was never meant to be seen", "trick": true, "name": "The Far Side of the Moon", "title": "Nobody was meant to see this", "moves": {"hole": [6, 0.95], "rows": [5, 13.0, 4], "coil": [8, 0.55], "spiral": [44, 0.09, 3, 10.5, 4]}},
 }
+const LATE_FORMS: bool = false
 const FALLS: float = 1.7
 const RISES: float = 1.5
 
@@ -32,7 +34,9 @@ func _init(boss: Boss) -> void:
 
 static func turns(r: Run, kind_: int) -> bool:
 	var w: Dictionary = WHO.get(Db.FOES[kind_]["id"], {})
-	return not w.is_empty() and (r.night.bells > 0 or not w.has("bell"))
+	if w.has("late") and not LATE_FORMS:
+		return false
+	return not w.is_empty() and (r.night.bells > 0 or not w.has("bell") or r.deep() >= 2)
 
 
 
@@ -44,6 +48,7 @@ func fall() -> void:
 	b.turned = 0.0
 	horde.foe_shield(b.id, true)
 	horde.clear_bolts(b.at, 90.0)
+	run.punch(90)
 
 
 
@@ -77,6 +82,7 @@ func up() -> void:
 	run.shake(1.0)
 	Sfx.play_at("roar", b.at, 1.25, 7.0)
 	Sfx.play("slam", 0.6, 2.0)
+	Sfx.duck(0.6)
 	for k: int in 3:
 		run.fx.ring(b.at, 6.0 + k * 6.0, f["blood"], 0.4 + k * 0.2)
 	horde.burst(b.at + Vector3(0, 2.5, 0), 1, 50, 17.0, f["blood"], 0.6, 1.2)
@@ -177,7 +183,7 @@ func _rows(p: Array, _dt: float, _to: Vector3, d: Vector3) -> void:
 	for k: int in range(-4, 5):
 		if k == gap:
 			continue
-		horde.sweep(mid - go * 15.0 + side * k * 3.4, go * float(p[1]), 1.7, 0.8 * Boss.WARN, 2.6, b.dmg(0.6), int(p[2]))
+		run.sweep_zone(mid - go * 15.0 + side * k * 3.4, go * float(p[1]), 1.7, 0.8 * Boss.WARN, 2.6, b.dmg(0.6), int(p[2]))
 	Sfx.play_at("whoosh", b.at, 0.5, 0.0)
 
 
@@ -286,7 +292,7 @@ func _ticktock(p: Array, _dt: float, _to: Vector3, d: Vector3) -> void:
 	for x: int in range(-3, 4):
 		for z: int in range(-3, 4):
 			if posmod(x + z, 2) == b.n % 2:
-				horde.zone(b.own.mid + Vector3(x, 0, z) * 4.4, 2.35, float(p[1]) * Boss.WARN, 0.0, b.dmg(0.75), 1)
+				run.zone(b.own.mid + Vector3(x, 0, z) * 4.4, 2.35, float(p[1]) * Boss.WARN, 0.0, b.dmg(0.75), 1)
 	Sfx.play_at("gong", b.at, 2.0 if b.n % 2 == 0 else 1.6, -4.0)
 
 
@@ -306,7 +312,7 @@ func _coil(p: Array, _dt: float, _to: Vector3, d: Vector3) -> void:
 		var a: float = TAU * k / many
 		if absf(angle_difference(a, _side + b.n * 0.5)) < 0.45:
 			continue
-		horde.zone(b.own.mid + Vector3(sin(a), 0, cos(a)) * r, 2.0, 0.95 * Boss.WARN, 0.0, b.dmg(0.7), 4)
+		run.zone(b.own.mid + Vector3(sin(a), 0, cos(a)) * r, 2.0, 0.95 * Boss.WARN, 0.0, b.dmg(0.7), 4)
 	if b.n >= int(p[0]) + b.phase * 2:
 		b._breather(1.6)
 
@@ -324,6 +330,6 @@ func _hole(p: Array, dt: float, _to: Vector3, d: Vector3) -> void:
 	run.fx.ring(b.at, 26.0, Color("b08aff"), 0.7)
 	b.ring_of(16 + b.phase * 3, 4, 8.5, b.at + Vector3(0, 1.0, 0), b.n * 0.17)
 	if b.n % 2 == 0:
-		b.mark(b.at, 8.5, 1.1, 0.0, b.dmg(0.9), 3)
+		b.mark(b.at, 8.5, 1.7, 0.0, b.dmg(0.9), 3)
 	if b.n >= int(p[0]) + b.phase:
 		b._breather(1.8)

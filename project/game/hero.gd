@@ -16,7 +16,8 @@ const SMASH_WAIT: float = 0.8
 const SMASH_FULL: float = 1.8
 const SMASH_FALL: float = 64.0
 const SMASH_REST: float = 4.0
-const FLOW: float = 0.2
+const FLOW: float = 0.3
+const RUSH_NAMES: PackedStringArray = ["", "Fidgety", "Bouncy", "Zippy", "ZOOMIES!"]
 const CLOSE: float = 2.6
 
 var run: Run
@@ -69,6 +70,10 @@ var hops: int = 0
 var best_speed: float = 0.0
 var speed_now: float = 0.0
 var flow: float = 0.0
+var tier: int = 0
+var perfect_n: int = 0
+var perfect_at: float = -9.0
+var _smash_punch: float = -99.0
 var _coast: float = 0.0
 var _close_wait: float = 0.0
 var asleep: float = 0.0
@@ -267,10 +272,24 @@ func _flowing(dt: float) -> void:
 	if not alive:
 		flow = 0.0
 	elif fast > 1.15:
-		flow = minf(1.0, flow + clampf((fast - 1.0) * 0.2, 0.04, 0.2) * dt)
-		_coast = 1.2
-	elif _coast <= 0.0:
-		flow = maxf(0.0, flow - (0.1 if fast > 0.7 else 0.3) * dt)
+		flow = minf(1.0, flow + clampf((fast - 1.0) * 0.2, 0.04, 0.2) * (1.5 if not grounded or sliding else 1.0) * dt)
+		_coast = 1.0
+	elif _coast <= 0.0 and not _moon_held():
+		flow = maxf(0.0, flow - (0.1 if fast > 0.7 else 0.25) * (1.0 + 0.15 * rush()) * dt)
+	var was: int = tier
+	var r: int = rush()
+	tier = r if r > tier or flow < tier * 0.25 - 0.05 else tier
+	if tier > was and alive:
+		Sfx.play("star", Sfx.tuned(tier * 2), -8.0)
+
+
+func _moon_held() -> bool:
+	var m: Gaze = run.moon
+	return m != null and (m.looking() or m.down() or m.since_look() < Gaze.AFTER_LOOK)
+
+
+func rush() -> int:
+	return clampi(int(flow * 4.0 + 0.001), 0, 4)
 
 
 
@@ -339,7 +358,7 @@ func _steer(dt: float, flat: Vector3, speed: float) -> Vector3:
 	var off: float = absf(flat.signed_angle_to(d, Vector3.UP))
 	flat = _bend(flat, d, 2.7 * dt)
 	if off > 0.12:
-		flat *= 1.0 + 3.6 * minf(1.0, off * 1.6) * maxf(0.0, 1.0 - v / (speed * HOP_CAP)) * dt / maxf(v, 1.0)
+		flat *= 1.0 + 7.0 * minf(1.0, off * 1.6) * maxf(0.0, 1.0 - v / (speed * HOP_CAP)) * dt / maxf(v, 1.0)
 	elif v < speed:
 		flat = flat.normalized() * minf(speed, v + 42.0 * dt)
 	return flat
@@ -397,7 +416,7 @@ func _timers(dt: float) -> void:
 	_skid -= dt
 	_landed += dt
 	_coyote = 0.1 if grounded else _coyote - dt
-	hp = minf(stat("hp"), hp + stat("regen") * smoothstep(1.5, 3.5, calm) * run.quirk.mend() * dt * (0.0 if hp <= 0.0 else 1.0))
+	hp = minf(stat("hp"), hp + stat("regen") * (1.0 if tier == 4 and calm > 0.5 else smoothstep(1.5, 3.5, calm)) * run.quirk.mend() * dt * (0.0 if hp <= 0.0 else 1.0))
 	var cap: float = stat("shield") * stat("hp")
 	if calm > 8.0 and shield < cap:
 		shield = minf(cap, shield + cap * dt * 0.2)
@@ -426,6 +445,12 @@ func _jumping(input: Dictionary, speed: float) -> void:
 			if sliding:
 				run.odd.slid_out()
 			var give: float = (2.8 if bool(input["jump_now"]) or _want_jump > 0.03 else 1.8) + (0.7 if sliding else 0.0)
+			if give >= 2.8:
+				Sfx.play("star", 1.45 + 0.03 * mini(hops, 10), -11.0)
+				horde.burst(pos, 0, 6, 3.0, Color(1, 0.95, 0.6, 0.9), 0.4, 0.25)
+				flow = minf(1.0, flow + 0.04)
+				perfect_n += 1
+				perfect_at = run.time
 			f += f.normalized() * give * maxf(0.0, 1.0 - f.length() / (speed * HOP_CAP))
 			vel.x = f.x
 			vel.z = f.z
@@ -695,6 +720,11 @@ func _smashed() -> void:
 	horde.burst(pos + Vector3(0, 0.4, 0), 1, 10, 7.0 + drop * 0.4, Color("b08ad8"), 0.22, 0.8)
 	Sfx.play("slam", clampf(1.25 - drop * 0.02, 0.75, 1.25), minf(1.0, -5.0 + drop * 0.4))
 	run.shake(clampf(0.25 + drop * 0.035, 0.25, 0.9))
+	if hit >= 5:
+		flow = minf(1.0, flow + 0.12)
+	if hit >= 8 and heavy > 0.99 and run.time - _smash_punch >= 3.0:
+		_smash_punch = run.time
+		run.punch(clampi(35 + hit, 45, 90))
 	run.smashed(hit, r, drop)
 
 
@@ -755,8 +785,9 @@ func _ready_for(k: int) -> bool:
 	cut_short()
 	if not run.free_skill():
 		_spend(k)
-	skill_which = k
-	_on_was = 0.0
+	if skill_on <= 0.0:
+		skill_which = k
+		_on_was = 0.0
 	return true
 
 
@@ -889,6 +920,7 @@ func use_skill() -> void:
 		"goose":
 			vel = Vector3(face.x * 17.0, 13.0, face.z * 17.0)
 			grounded = false
+			guard(0.6)
 			_coyote = 0.0
 			jumps_left = int(stat("jumps"))
 			horde.area(pos, 6.0 * stat("size"), 38.0 * p, 43, 16.0)
@@ -1105,8 +1137,10 @@ func hurt(dmg: float, kind: int, from: Vector3) -> void:
 		return
 	var a: float = maxf(0.0, stat("armor"))
 	var d: float = dmg * 100.0 / (100.0 + (minf(a, 70.0) + maxf(0.0, a - 70.0) * 0.4) * 1.6)
+	d *= preload("res://game/assist.gd").taken_mul(run)
 	if act == "nan":
 		d *= 0.4
+	d *= run.keystone_taken_mul()
 	d = run.nov.taken(run.vow.taken(d, not grounded))
 	if d <= 0.0:
 		return
@@ -1128,13 +1162,13 @@ func hurt(dmg: float, kind: int, from: Vector3) -> void:
 		var k: float = minf(shield, d * SOAKS)
 		shield -= k
 		d -= k
-	if run.items.has("halo"):
-		d = minf(d, stat("hp") * 0.15 * pow(0.8, run.much("halo") - 1))
+	d = minf(d, stat("hp") * run.hit_cap())
 	if run.quirk.id != "ben":
 		d = minf(d, stat("hp") * (0.42 if float(run.level_def["dmg"]) < 1.1 else 0.48))
 	var well: bool = hp > stat("hp") * 0.3
 	hp -= d
 	run.note_hit(d)
+	run.warn.hit_from(from, d)
 	if run.quirk.id != "ben" and hp < stat("hp") * 0.25 and run.nov.rewind():
 		return
 	if well and hp > 0.0 and hp < stat("hp") * 0.3 and _gasp <= 0.0 and run.quirk.id != "ben":
@@ -1146,8 +1180,11 @@ func hurt(dmg: float, kind: int, from: Vector3) -> void:
 	if kind == 3:
 		chilled = 1.6
 	Sfx.play("hurt", randf_range(0.92, 1.08), -5.0)
+	LocalInput.hurt_buzz(d / stat("hp"), hp <= 0.0)
 	run.shake(clampf(d / stat("hp") * 2.2, 0.12, 0.7))
 	horde.burst(pos + Vector3(0, 0.9, 0), 2, 5, 5.0, Color("ff6a7a"), 0.2, 0.35)
+	if d > stat("hp") * 0.12:
+		run.chain = int(run.chain * 0.5)
 	if hp <= 0.0:
 		if run.full("hp") and (not run.fell or run.star("sleepk") > 0 and not run.fell_twice):
 			run.fell_twice = run.fell
@@ -1236,7 +1273,7 @@ func doze(delta: float) -> void:
 	_body.rotation.x = - PI * 0.5 * fall + sin(minf(t, 0.55) / 0.55 * TAU) * 0.1 * (1.0 - fall) + bump * absf(sin((t - 1.1) * 14.0)) * 0.16
 	_body.rotation.z = sin(t * 13.0) * 0.16 * (1.0 - fall)
 	_body.position.y = 0.42 * fall + bump * absf(sin((t - 1.1) * 14.0)) * 0.25
-	_mat.set_shader_parameter("tint", Color.WHITE)
+	_mat.set_shader_parameter("tint", _tint())
 	var breath: float = sin(t * 1.9) * 0.035 * float(t > 1.8)
 	_body.scale = Vector3(1.0 + breath * 0.5, 1.0 + breath * 0.3, 1.0 + breath * 1.6) * _big
 	if _pillow == null:
@@ -1294,6 +1331,11 @@ func _draw_ring() -> void:
 	_ring.visible = true
 
 
+func _tint() -> Color:
+	var t: Variant = get("base_tint")
+	return t if t is Color else Color.WHITE
+
+
 func draw(alpha: float, delta: float) -> void:
 	position = old.lerp(pos, alpha)
 
@@ -1303,7 +1345,7 @@ func draw(alpha: float, delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("hero_at", position)
 	var v: float = Vector2(vel.x, vel.z).length()
 	_flash = maxf(0.0, _flash - delta * 5.0)
-	_mat.set_shader_parameter("tint", Color(1, 1, 1).lerp(Color(1.0, 0.35, 0.35), _flash) if chilled <= 0.0 else Color(0.6, 0.85, 1.0))
+	_mat.set_shader_parameter("tint", _tint().lerp(Color(1.0, 0.35, 0.35), minf(_flash, 0.4 if Options.get_value("calm") else 1.0)) if chilled <= 0.0 else Color(0.6, 0.85, 1.0))
 	if arriving > 0.0:
 		_arrive(delta)
 		return

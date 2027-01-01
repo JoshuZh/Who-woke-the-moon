@@ -106,15 +106,21 @@ func open(p: String) -> void:
 
 
 func go_back() -> void:
+	Options.flush()
+	if page == "settings":
+		_focus_key = ""
 	match page:
 		"heroes", "shop", "dares", "friends", "dream", "lesson": open("title")
 		"party": leave_party.emit()
 		"map", "book", "tale", "settings": open("pause" if _back == "pause" and run != null else "title")
+		"credits": open("settings")
+		"rules": open("heroes")
 		"sure": open("pause")
+		"sure_new", "quit_sure": open("title")
 		"invite": invite_no.emit()
 		"pause", "dump": resume.emit()
 		"begin": _began()
-		"bye": get_tree().quit()
+		"bye": open("title")
 
 
 func _frame(margin: Vector2 = Vector2(56, 36)) -> VBoxContainer:
@@ -174,21 +180,27 @@ func _page_title() -> void:
 	var kept: Dictionary = Keep.read() if progress.saving else {}
 	if not kept.is_empty():
 		_first = Kit.button(b, "Go on with last night", func() -> void: go_on.emit(), true)
-		Kit.text(b, "%s, level %d, at the gate to %s" % [Db.hero(kept["hero"])["name"], kept["run"]["level"], str(Db.STAGES[kept["run"]["stage_i"]]["name"]).replace("The ", "the ")], 17, Kit.SOFT)
-	var play_: Button = Kit.button(b, "Play" if kept.is_empty() else "Start a new night", func() -> void: open("heroes" if progress.runs > 0 or progress.told.has("lesson") else "lesson"), kept.is_empty())
+		Kit.text(b, (PLACE_MID if kept.get("mid", false) else PLACE_GATE) % [Db.hero(kept["hero"])["name"], kept["run"]["level"], str(Db.STAGES[kept["run"]["stage_i"]]["name"]).replace("The ", "the ")], 17, Kit.SOFT)
+	var play_: Button = Kit.button(b, "Play" if kept.is_empty() else "Start a new night", func() -> void: open("sure_new" if not kept.is_empty() else "heroes" if progress.runs > 0 or progress.told.has("lesson") else "lesson"), kept.is_empty())
 	if kept.is_empty():
 		_first = play_
+	var aim: String = _title_goal()
+	if not aim.is_empty():
+		Kit.text(b, aim, 16, Kit.TEAL)
 	Kit.button(b, "Play with friends", func() -> void: open("friends"))
 	if not Edition.demo() and progress.runs > 0:
 		Kit.button(b, "Dream of the Day", func() -> void: open("dream"))
-	Kit.button(b, "Spend Zs", func() -> void: open("shop"))
+	Kit.button(b, "Night Sky", func() -> void: open("shop"))
 	var two: HBoxContainer = Kit.row(b, 9)
-	Kit.button(two, "Dares", func() -> void: open("dares"))
-	Kit.button(two, "Synergies", func() -> void: open("book"))
 	var also: HBoxContainer = Kit.row(b, 9)
-	if not Edition.demo():
-		Kit.button(also, "Dream map", func() -> void: open("map"))
-	Kit.button(also, "Storybook", func() -> void: open("tale"))
+	if progress.runs > 0 or progress.told.has("lesson"):
+		Kit.button(two, "Dares", func() -> void: open("dares"))
+		Kit.button(two, "Synergies", func() -> void: open("book"))
+		if not Edition.demo():
+			Kit.button(also, "Dream map", func() -> void: open("map"))
+		Kit.button(also, "Storybook", func() -> void: open("tale"))
+	two.visible = two.get_child_count() > 0
+	also.visible = also.get_child_count() > 0
 	var end: HBoxContainer = Kit.row(b, 9)
 	if progress.runs > 0 or progress.told.has("lesson"):
 		Kit.button(b, "How to play", func() -> void: learn.emit())
@@ -196,19 +208,97 @@ func _page_title() -> void:
 	Kit.button(end, "Settings", func() -> void: open("settings"))
 	if Edition.demo():
 		Kit.button(b, "Get the full game", SteamLink.store_page)
-	Kit.button(end, "Quit", func() -> void:
-		if Edition.demo():
-			open("bye")
-		else:
-			get_tree().quit())
+	Kit.button(end, "Quit", func() -> void: open("bye" if Edition.demo() else "quit_sure"))
 	for x: Node in two.get_children() + also.get_children() + end.get_children():
 		(x as Control).size_flags_horizontal = SIZE_EXPAND_FILL
+	if progress.endless:
+		Kit.wrap(b, "Endless Zs is on: dares, the ladder and Steam are off. Type it again to go back.", 17, Kit.PINK)
+	var said: PackedStringArray = []
+	if Blackbox.crashed and not _told_crash:
+		_told_crash = true
+		said.append("Last time the game closed suddenly. Settings can copy a report for us.")
+	if Keep.stale:
+		Keep.stale = false
+		said.append("Your unfinished night could not be read, so it could not go on.")
+	for w: String in said:
+		Kit.wrap(b, w, 16, Kit.SOFT)
+	if not progress.notice.is_empty():
+		_whisper(progress.notice)
+		progress.notice = ""
 	var h: HBoxContainer = Kit.row(v, 16)
 	if progress.runs > 0:
-		Kit.text(h, "Longest night %s      Highest level %d      %s bad dreams beaten" % [Kit.clock(progress.best_time), progress.best_level, Kit.many(progress.kills)], 17, Kit.SOFT)
+		var st: VBoxContainer = Kit.col(h, 0)
+		Kit.text(st, "Longest night %s      Highest level %d      %s bad dreams beaten" % [Kit.clock(progress.best_time), progress.best_level, Kit.many(progress.kills)], 17, Kit.SOFT)
+		Kit.text(st, "Dares %d/%d  \u00B7  Pages %d/%d  \u00B7  Bosses %d/%d" % [progress.dares.size(), Db.DARES.size(), progress.pages.size(), Story.PAGES.size(), progress.slain.size(), Db.bosses().size()], 17, Kit.SOFT)
 	Kit.push(h).size_flags_vertical = SIZE_FILL
-	Kit.text(h, Edition.version(), 15, Color(1, 1, 1, 0.5))
+	Kit.text(h, "Version " + Edition.version(), 17, Color(1, 1, 1, 0.85), Kit.bold).size_flags_vertical = SIZE_SHRINK_END
 
+
+
+const Blackbox = preload("res://game/blackbox.gd")
+var _told_crash: bool = false
+var typed_seed: int = 0
+const PLACE_MID: String = "%s, level %d, in %s"
+const PLACE_GATE: String = "%s, level %d, at the gate to %s"
+
+
+func _page_sure_new() -> void:
+	var v: VBoxContainer = _frame()
+	Kit.push(v)
+	var kept: Dictionary = Keep.read() if progress.saving else {}
+	if kept.is_empty():
+		open("heroes" if progress.runs > 0 or progress.told.has("lesson") else "lesson")
+		return
+	var zs_: int = int(kept.get("pay", 0))
+	Kit.shout(v, "Start a new night?", 42).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var words: String = "You have an unfinished night: %s, level %d. Start a new one? That night ends" % [Db.hero(kept["hero"])["name"], int(kept["run"]["level"])]
+	words += (", and you keep its %d Zs." % zs_) if kept.has("pay") else "."
+	Kit.wrap(v, words, 20, Kit.SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var h: HBoxContainer = Kit.row(v, 14)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	_first = Kit.button(h, "Go back", go_back)
+	Kit.button(h, "Start a new one", func() -> void:
+		var now: Dictionary = Keep.read()
+		if not now.is_empty():
+			var banked: int = int((now["run"] as Dictionary).get("banked_pay", -1))
+			progress.zs += maxi(0, int(now.get("pay", 0)) - maxi(0, banked))
+			progress.kills += maxi(0, int((now["run"] as Dictionary).get("kills", 0)) - (int((now["run"] as Dictionary).get("banked_kills", 0)) if banked >= 0 else 0))
+			progress.save()
+			Keep.drop()
+		open("heroes" if progress.runs > 0 or progress.told.has("lesson") else "lesson"))
+	Kit.push(v)
+
+
+func _page_quit_sure() -> void:
+	var v: VBoxContainer = _frame()
+	Kit.push(v)
+	Kit.shout(v, "Quit the game?", 42).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var h: HBoxContainer = Kit.row(v, 14)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	_first = Kit.button(h, "Go back", go_back)
+	Kit.button(h, "Quit", func() -> void: get_tree().quit())
+	Kit.push(v)
+
+
+func redeal_now() -> void:
+	_redeal(false)
+
+
+func _title_goal() -> String:
+	if progress.runs == 0:
+		return ""
+	var g: Array = progress.goal_line(progress.pinned) if not progress.pinned.is_empty() else []
+	if not g.is_empty():
+		return "Next: %s, %s / %s" % [g[0], Kit.many(g[1]), Kit.many(g[2])]
+	for d: Dictionary in Wheel.heroes():
+		if not progress.heroes.has(d["id"]) and Edition.has_hero(d["id"]):
+			return "%d more Zs and %s wakes up" % [int(d["cost"]) - progress.zs, d["name"]] if progress.zs < int(d["cost"]) else "You have enough Zs to wake %s" % d["name"]
+	return ""
+
+
+func copy_report() -> void:
+	Blackbox.copy(co != null)
+	_whisper("Copied. Paste it in a message to us")
 
 
 func _page_lesson() -> void:
@@ -216,13 +306,26 @@ func _page_lesson() -> void:
 	Kit.push(v)
 	Kit.shout(v, "First night awake?", 46).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var l: Label = Kit.wrap(v, "Dennis can show you how to run, slide, fight and open things. It takes a few minutes, and you cannot lose.", 23)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	Kit.push(v).custom_minimum_size.y = 20
 	var low: HBoxContainer = Kit.row(v, 14)
 	low.alignment = BoxContainer.ALIGNMENT_CENTER
 	var soft: HBoxContainer = Kit.row(v, 0)
 	soft.alignment = BoxContainer.ALIGNMENT_CENTER
-	_switches(soft, 2, [["Softer lights and flashes", "calm"], ["Rarity diamonds on cards", "dots"]])
+	_switches(soft, 2, [["Softer lights and flashes", "calm"]])
+	var still: = CheckButton.new()
+	still.text = "Calm camera"
+	still.add_theme_font_size_override("font_size", 21)
+	still.button_pressed = float(Options.values.get("motion", 1.0)) <= 0.3 and not bool(Options.values.get("bossturn", true))
+	still.toggled.connect(func(on: bool) -> void:
+		Sfx.play("click", 1.0, -6.0)
+		Options.values["motion"] = 0.3 if on else 1.0
+		Options.values["bossturn"] = not on
+		_change("shake", 0.3 if on else 1.0))
+	soft.add_child(still)
+	var eyes: HBoxContainer = Kit.row(v, 0)
+	eyes.alignment = BoxContainer.ALIGNMENT_CENTER
+	_choices(eyes, [["Colour-blind help", Options.CVD_NAMES, "cvd"]])
 	Kit.text(v, "Bigger words and a slower game are in Settings.", 19, Kit.SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_first = Kit.button(low, "Show me how", func() -> void: learn.emit(), true)
 	Kit.button(low, "I know how this works", func() -> void:
@@ -244,10 +347,16 @@ func _page_heroes() -> void:
 	var p: PanelContainer = Kit.panel(v, Kit.RIM, Vector2(18, 14))
 	p.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	p.custom_minimum_size = Vector2(FACTS, 424)
+	var opts: HBoxContainer = _night_options(v)
 	Kit.push(v)
 	var wheel: Wheel = _wheel(v)
 	var bottom: HBoxContainer = Kit.row(v, 14)
 	Kit.button(bottom, "Back", go_back).size_flags_vertical = SIZE_SHRINK_CENTER
+	var more: Button = Kit.button(bottom, "Night options", func() -> void: pass)
+	more.size_flags_vertical = SIZE_SHRINK_CENTER
+	more.pressed.connect(func() -> void:
+		_opts_open = not _opts_open
+		opts.visible = _opts_open)
 	progress.level = clampi(progress.level, 0, progress.levels() - 1)
 	var lv: = VBoxContainer.new()
 	lv.add_theme_constant_override("separation", 0)
@@ -265,7 +374,10 @@ func _page_heroes() -> void:
 		var l: Dictionary = Nights.level(progress.level)
 		a.text = l["name"]
 		a.add_theme_color_override("font_color", [Color("8fe6a0"), Kit.GOLD, Color("ff7a7a"), NightPages.LADDER][mini(progress.level, 3)])
-		b.text = l["what"] + (" Win the last night, and harder ones open." if progress.level == 2 and progress.levels() <= 3 and not Edition.demo() else "")
+		b.text = l["what"] + _level_more(progress.level)
+	var nl: Label = Kit.wrap(lv, NIGHT_LENGTH, 16, Kit.SOFT)
+	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nl.custom_minimum_size.x = 420
 	Kit.button(bottom, "<", turn.bind(-1)).size_flags_vertical = SIZE_SHRINK_CENTER
 	bottom.add_child(lv)
 	Kit.button(bottom, ">", turn.bind(1)).size_flags_vertical = SIZE_SHRINK_CENTER
@@ -284,6 +396,120 @@ func _page_heroes() -> void:
 	wheel.turned.connect(tell)
 	tell.call(_look)
 	_first = wheel
+
+
+var _opts_open: bool = false
+const NIGHT_LENGTH: String = "A full night is about 20 minutes. You can stop at any time and go on another day."
+
+
+func _level_more(i: int) -> String:
+	if Edition.demo():
+		return ""
+	if i == 1 and progress.levels() <= 2:
+		return " Beat the Crumpled Dunes boss to open Night Terror."
+	if i == 2 and progress.levels() <= 3 and not str(Nights.level(2)["what"]).contains("Sleepless"):
+		return " Beat the Moon here to open the Sleepless ladder."
+	return ""
+
+
+func _night_options(v: Node) -> HBoxContainer:
+	var h: HBoxContainer = Kit.row(v, 12)
+	h.visible = _opts_open
+	var seed_box: LineEdit = LineEdit.new()
+	seed_box.placeholder_text = "Seed (leave empty for a new one)"
+	seed_box.max_length = 7
+	seed_box.custom_minimum_size.x = 330
+	seed_box.text = str(typed_seed) if typed_seed > 0 else ""
+	seed_box.text_changed.connect(func(t: String) -> void:
+		var digits: String = ""
+		for ch: String in t:
+			if ch >= "0" and ch <= "9":
+				digits += ch
+		if digits != t:
+			seed_box.text = digits
+			seed_box.caret_column = digits.length()
+		typed_seed = clampi(int(digits), 0, 9999999) if not digits.is_empty() else 0)
+	seed_box.focus_entered.connect(func() -> void:
+		if LocalInput.on_pad and SteamLink.ready_ok and SteamLink.steam.has_method("showFloatingGamepadTextInput"):
+			var r: Rect2 = seed_box.get_global_rect()
+			SteamLink.steam.showFloatingGamepadTextInput(2, int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y)))
+	h.add_child(seed_box)
+	Kit.text(h, "The same seed gives the same places and wishes", 15, Kit.SOFT).size_flags_vertical = SIZE_SHRINK_CENTER
+	if not progress.met_twists.is_empty() and not Edition.demo():
+		var ladder: bool = progress.level >= Db.LEVELS.size()
+		var rb: Button = Kit.button(h, "Rules are off on the Sleepless ladder" if ladder else "Bedtime rules (%d)" % progress.rules().size(), func() -> void: open("rules"))
+		rb.disabled = ladder
+		rb.size_flags_vertical = SIZE_SHRINK_CENTER
+	return h
+
+
+func _page_rules() -> void:
+	var v: VBoxContainer = _frame()
+	_head(v, "Bedtime rules")
+	Kit.wrap(v, "Rules from dreams you have had. Turn on up to three for your own nights. Hard rules pay 15% more Zs, easy ones 15% less, and dares still count.", 18, Kit.SOFT)
+	var list: VBoxContainer = _scroll(v)
+	var on: PackedStringArray = progress.rules()
+	for t: Dictionary in Nights.TWISTS:
+		if not progress.met_twists.has(t["id"]):
+			continue
+		var id: String = t["id"]
+		var lit: bool = on.has(id)
+		var b: Button = Kit.button(list, "", func() -> void:
+			var now: PackedStringArray = progress.rules()
+			if now.has(id):
+				now.remove_at(now.find(id))
+			elif now.size() < 3:
+				now.append(id)
+			else:
+				Sfx.play("no")
+				return
+			progress.rules_on = now
+			progress.save()
+			Sfx.play("click", 1.1, -4.0)
+			open("rules"))
+		b.custom_minimum_size = Vector2(760, 64)
+		b.size_flags_horizontal = SIZE_SHRINK_BEGIN
+		var r: HBoxContainer = Kit.row(b, 12)
+		r.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
+		r.mouse_filter = MOUSE_FILTER_IGNORE
+		Kit.icon(r, t["pic"], 44)
+		var c: VBoxContainer = Kit.col(r, 0)
+		c.mouse_filter = MOUSE_FILTER_IGNORE
+		var top: HBoxContainer = Kit.row(c, 14)
+		top.mouse_filter = MOUSE_FILTER_IGNORE
+		Kit.text(top, ("On:  " if lit else "Off:  ") + str(t["name"]), 20, Kit.TEAL if lit else Kit.PAPER, Kit.bold)
+		var k_: String = "+15% Zs" if Run.HARD_RULES.has(id) else "-15% Zs" if Run.SOFT_RULES.has(id) else ""
+		if not k_.is_empty():
+			Kit.text(top, k_, 16, Kit.GOLD if Run.HARD_RULES.has(id) else Kit.SOFT).size_flags_vertical = SIZE_SHRINK_CENTER
+		Kit.text(c, t["what"], 16, Kit.SOFT)
+		if _first == null:
+			_first = b
+	var low: HBoxContainer = Kit.row(v, 14)
+	var back: Button = Kit.button(low, "Back", go_back)
+	Kit.text(low, "%d of 3 on" % on.size(), 18, Kit.SOFT).size_flags_vertical = SIZE_SHRINK_CENTER
+	if _first == null:
+		_first = back
+
+
+func _page_credits() -> void:
+	var v: VBoxContainer = _frame()
+	_head(v, "Credits")
+	var list: VBoxContainer = _scroll(v)
+	Kit.text(list, "Who Woke the Moon?", 26, Kit.GOLD, Kit.bold)
+	Kit.wrap(list, "Made by Josh.", 19)
+	Kit.text(list, "Made with Godot Engine", 22, Kit.PAPER, Kit.bold)
+	Kit.wrap(list, Engine.get_license_text(), 14, Kit.SOFT)
+	Kit.text(list, "Parts of Godot Engine", 20, Kit.PAPER, Kit.bold)
+	for info: Dictionary in Engine.get_copyright_info():
+		var who: PackedStringArray = []
+		for part: Dictionary in info.get("parts", []):
+			for line: String in part.get("copyright", []):
+				who.append(line)
+		Kit.wrap(list, "%s: %s" % [info.get("name", ""), "; ".join(who.slice(0, 3))], 14, Kit.SOFT)
+	Kit.text(list, "GodotSteam", 20, Kit.PAPER, Kit.bold)
+	Kit.wrap(list, "GodotSteam is released under the MIT licence. Copyright (c) 2015-present GP Garcia, CoaguCo Industries and contributors.", 14, Kit.SOFT)
+	_first = Kit.button(v, "Back", go_back)
+	_first.size_flags_horizontal = SIZE_SHRINK_BEGIN
 
 
 const FACTS: float = 690.0
@@ -321,7 +547,68 @@ func _facts(p: PanelContainer, id: String) -> void:
 	_fact(c, "t_" + id, d["skill2"] + "  (" + LocalInput.name_of("skill2") + ")", d["skill2_what"] + (BRIEF_ if d["skill2"] in BRIEF else ""))
 	_fact(c, "star", "Twice as good with", "Items marked " + kinds_of(Db.LIKES[d["id"]]))
 	_fact(c, "star", "Born with it", str(d["perk"]).format({"fire": LocalInput.name_of("fire")}))
+	if d.has("dare") and not progress.heroes.has(id) and Edition.has_hero(id):
+		Kit.wrap(c, "Or do a dare: %s" % Db.DARES[d["dare"]][1].to_lower(), 16, Kit.SOFT)
+	var low: HBoxContainer = Kit.row(c, 6)
+	var got: Dictionary = progress.marks.get(id, {})
+	for mk: Array in Progress.MARKS:
+		var pic: TextureRect = Kit.icon(low, "zed", 26)
+		pic.modulate = Kit.GOLD if got.has(mk[0]) else Color(0.25, 0.22, 0.42)
+		pic.tooltip_text = mk[1] + (" (done)" if got.has(mk[0]) else "")
+		pic.mouse_filter = MOUSE_FILTER_PASS
+	Kit.text(low, "%d of %d moon marks" % [got.size(), Progress.MARKS.size()], 15, Kit.SOFT).size_flags_vertical = SIZE_SHRINK_CENTER
+	var names: HBoxContainer = Kit.row(c, 0)
+	for k: int in Progress.MARKS.size():
+		if k > 0:
+			Kit.text(names, " \u00B7 ", 14, Kit.SOFT)
+		Kit.text(names, Progress.MARK_NAMES[k], 14, Kit.GOLD if got.has(Progress.MARKS[k][0]) else Kit.SOFT).tooltip_text = Progress.MARKS[k][1]
+	if progress.heroes.has(id) and (Stars.opened(3, progress.perks) or progress.dares.has("BOSS_4") or not (progress.tints.get(id, {}) as Dictionary).is_empty()):
+		_tint_row(c, id)
 
+
+var _tint_sure: String = ""
+
+
+func _tint_row(c: Node, id: String) -> void:
+	var row: HBoxContainer = Kit.row(c, 6)
+	var on: String = str(progress.wear.get(id, ""))
+	var say: Label = Kit.text(row, "Night-light: " + (Db.tint(on).get("name", "Plain") if not on.is_empty() else "Plain"), 15, Kit.SOFT)
+	say.size_flags_vertical = SIZE_SHRINK_CENTER
+	var mine: Dictionary = progress.tints.get(id, {})
+	for t: Dictionary in [{"id": "", "name": "Plain", "color": Color.WHITE, "cost": 0}] + Db.TINTS:
+		var tid: String = t["id"]
+		var owned: bool = tid.is_empty() or mine.has(tid)
+		var b: = Button.new()
+		b.custom_minimum_size = Vector2(34, 30)
+		b.focus_mode = FOCUS_ALL
+		b.tooltip_text = t["name"] if owned else "%s, %s Zs" % [t["name"], Kit.many(t["cost"])]
+		for st: String in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, Kit.box(Color(t["color"], 1.0 if owned else 0.35), Kit.GOLD if tid == on or st == "focus" else Kit.RIM, 3 if tid == on or st == "focus" else 1, 0, Vector2(4, 4)))
+		row.add_child(b)
+		b.pressed.connect(func() -> void:
+			if tid.is_empty():
+				progress.wear.erase(id)
+				progress.save()
+			elif not owned and _tint_sure != tid:
+				_tint_sure = tid
+				say.text = "%s for %s Zs. Press again" % [t["name"], Kit.many(t["cost"])] if progress.zs >= int(t["cost"]) else "%s costs %s Zs" % [t["name"], Kit.many(t["cost"])]
+				return
+			elif not progress.buy_tint(id, tid):
+				Sfx.play("no")
+				return
+			_tint_sure = ""
+			Sfx.play("evolve", 1.3, -6.0)
+			if _zs != null and is_instance_valid(_zs):
+				_zs.text = str(progress.zs)
+			show_hero.emit(id)
+			var p: Node = c.get_parent()
+			if p is PanelContainer:
+				_facts.call_deferred(p, id))
+	row.move_child(say, -1)
+
+
+
+var _wake_b: Button
 
 
 func _wake_button(row: Node, wheel: Wheel, start: Callable) -> Button:
@@ -334,10 +621,17 @@ func _wake_button(row: Node, wheel: Wheel, start: Callable) -> Button:
 				_zs.text = str(progress.zs)
 			wheel.fresh()
 			wheel.turned.emit(_look)
+		elif Edition.has_hero(_look):
+			progress.pinned = "" if progress.pinned == "hero:" + _look else "hero:" + _look
+			progress.save()
+			Sfx.play("click", 1.1, -4.0)
+			if _wake_b != null and is_instance_valid(_wake_b):
+				_wake_words(_wake_b, "Wake up")
 		else:
 			Sfx.play("no"), true)
 	b.custom_minimum_size.x = 370
 	b.size_flags_vertical = SIZE_SHRINK_CENTER
+	_wake_b = b
 	b.add_theme_stylebox_override("disabled", Kit.box(Color("5a5078"), Kit.RIM, 3, 7, Vector2(26, 10), 0.12))
 	return b
 
@@ -345,9 +639,11 @@ func _wake_button(row: Node, wheel: Wheel, start: Callable) -> Button:
 func _wake_words(b: Button, start: String) -> void:
 	var d: Dictionary = Db.hero(_look)
 	var mine: bool = progress.heroes.has(_look)
-	b.text = start if mine else "In the full game" if not Edition.has_hero(_look) else "Wake %s for %d Zs" % [d["name"], d["cost"]]
-	b.add_theme_font_size_override("font_size", 36 if mine else 27)
-	b.disabled = not mine and (progress.zs < int(d["cost"]) or not Edition.has_hero(_look))
+	var short: bool = progress.zs < int(d["cost"])
+	var saving: bool = progress.pinned == "hero:" + _look
+	b.text = start if mine else "In the full game" if not Edition.has_hero(_look) else "Wake %s for %d Zs" % [d["name"], d["cost"]] if not short else "Saving for %s: %d of %d" % [d["name"], progress.zs, d["cost"]] if saving else "Save for %s" % d["name"]
+	b.add_theme_font_size_override("font_size", 36 if mine else 27 if not short else 24)
+	b.disabled = not mine and not Edition.has_hero(_look)
 
 
 func _fact(c: Node, pic: String, name_: String, what: String) -> void:
@@ -523,7 +819,7 @@ func _page_shop() -> void:
 	sky.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var v: VBoxContainer = _frame(Vector2(42, 12))
 	v.mouse_filter = MOUSE_FILTER_IGNORE
-	_head(v, "Spend your Zs", true)
+	_head(v, "The Night Sky", true)
 	Kit.push(v).mouse_filter = MOUSE_FILTER_IGNORE
 	var back: Button = Kit.button(v, "Back", go_back)
 	back.size_flags_horizontal = SIZE_SHRINK_BEGIN
@@ -537,10 +833,24 @@ func _page_shop() -> void:
 
 
 
+var dare_tab: int = 0
+
+
 func _page_dares() -> void:
 	var v: VBoxContainer = _frame()
 	_head(v, "Dares")
-	Kit.text(v, "%d of %d done. Some of them put new things in the chests and on the cards." % [progress.dares.size(), Db.DARES.size()], 18, Kit.SOFT)
+	var secret: int = Db.SECRET_DARES.keys().filter(func(id: String) -> bool: return not progress.dares.has(id)).size()
+	var all: int = Db.DARES.size()
+	Kit.text(v, "%d of %d done (%d%%)%s. Some of them put new things in the chests and on the cards, or wake a hero." % [progress.dares.size(), all, roundi(100.0 * progress.dares.size() / all), ", %d still secret" % secret if secret > 0 else ""], 18, Kit.SOFT)
+	var tabs: HBoxContainer = Kit.row(v, 8)
+	for k: int in Db.DARE_KINDS.size():
+		var t: Button = Kit.button(tabs, Db.DARE_KINDS[k], func() -> void:
+			dare_tab = k
+			open("dares"))
+		t.add_theme_font_size_override("font_size", 18)
+		if k == dare_tab:
+			t.add_theme_stylebox_override("normal", Kit.box(Color(Kit.GOLD, 0.35), Kit.GOLD, 2, 0, Vector2(14, 6)))
+	tab_keys(tabs, _dare_tab)
 	var list: VBoxContainer = _scroll(v)
 	var g: = GridContainer.new()
 	g.columns = 2
@@ -548,23 +858,90 @@ func _page_dares() -> void:
 	g.add_theme_constant_override("h_separation", 12)
 	g.add_theme_constant_override("v_separation", 8)
 	list.add_child(g)
-	for id: String in Db.DARES:
+	var ids: Array = Db.DARES.keys().filter(func(id: String) -> bool: return dare_tab == 0 or dare_tab == 4 and Db.SECRET_DARES.has(id) or dare_tab != 4 and Db.dare_kind(id) == dare_tab)
+	var rank: Callable = func(id: String) -> float:
+		if id == progress.pinned:
+			return 10.0
+		if progress.dares.has(id):
+			return -1.0
+		var m: Vector2 = progress.meter(id)
+		return 1.0 + m.x / m.y if m.y > 0.0 else 0.5 if not Db.SECRET_DARES.has(id) else 0.0
+	ids.sort_custom(func(x: String, y: String) -> bool: return float(rank.call(x)) > float(rank.call(y)))
+	var top: Control = null
+	for id: String in ids:
 		var on: bool = progress.dares.has(id)
-		var p: PanelContainer = Kit.panel(g, Kit.GOLD if on else Color(1, 1, 1, 0.12), Vector2(14, 8))
+		var hid: bool = not on and Db.SECRET_DARES.has(id)
+		var pin: bool = progress.pinned == id
+		var p: PanelContainer = Kit.panel(g, Kit.TEAL if pin else Kit.GOLD if on else Color(1, 1, 1, 0.12), Vector2(14, 8))
 		p.size_flags_horizontal = SIZE_EXPAND_FILL
 		p.focus_mode = FOCUS_ALL
 		p.mouse_filter = MOUSE_FILTER_PASS
 		p.custom_minimum_size.x = 540
+		_focus_frame(p)
+		if on:
+			p.modulate = Color(1, 1, 1, 0.72)
+		if top == null:
+			top = p
 		var h: HBoxContainer = Kit.row(p, 12)
-		var prize: String = Progress.opens(id, "id")
-		Kit.icon(h, prize if not prize.is_empty() else "star" if on else "shrine", 52).modulate = Color.WHITE if on else Color(0.3, 0.27, 0.46)
+		var prize: String = Progress.opens(id, "id") if not hid else ""
+		Kit.icon(h, prize if not prize.is_empty() else "star" if on else "shrine", 52).modulate = Color.WHITE if on else Color(0.18, 0.16, 0.3) if hid else Color(0.3, 0.27, 0.46)
 		var c: VBoxContainer = Kit.col(h, 0)
 		c.size_flags_horizontal = SIZE_EXPAND_FILL
-		Kit.text(c, Db.DARES[id][0], 21, Kit.GOLD if on else Kit.PAPER, Kit.bold)
+		var name_row: HBoxContainer = Kit.row(c, 8)
+		Kit.text(name_row, "???" if hid else Db.DARES[id][0], 21, Kit.GOLD if on else Kit.PAPER, Kit.bold)
+		if pin:
+			Kit.icon(name_row, "wishstar", 24)
 		var gives: String = Progress.opens(id)
-		Kit.wrap(c, Db.DARES[id][1] + (". Opens %s" % gives if not gives.is_empty() else ""), 17, Kit.SOFT)
+		Kit.wrap(c, Db.SECRET_DARES[id] if hid else Db.DARES[id][1] + (". Opens %s" % gives if not gives.is_empty() else ""), 17, Kit.SOFT)
+		var m: Vector2 = progress.meter(id) if not on and not hid else Vector2.ZERO
+		if m.y > 0.0:
+			var r: HBoxContainer = Kit.row(c, 8)
+			var bar: = ProgressBar.new()
+			bar.show_percentage = false
+			bar.max_value = m.y
+			bar.value = m.x
+			bar.size_flags_horizontal = SIZE_EXPAND_FILL
+			bar.size_flags_vertical = SIZE_SHRINK_CENTER
+			bar.custom_minimum_size.y = 10
+			bar.add_theme_stylebox_override("background", Kit.box(Color(1, 1, 1, 0.08), Color(0, 0, 0, 0), 0, 3, Vector2.ZERO))
+			bar.add_theme_stylebox_override("fill", Kit.box(Kit.TEAL, Color(0, 0, 0, 0), 0, 3, Vector2.ZERO))
+			r.add_child(bar)
+			Kit.text(r, "%s / %s" % [Kit.many(m.x), Kit.many(m.y)], 16, Kit.TEAL)
+		if not on:
+			p.gui_input.connect(func(e: InputEvent) -> void:
+				if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT or e.is_action_pressed("ui_accept"):
+					progress.pinned = "" if progress.pinned == id else id
+					progress.save()
+					Sfx.play("click", 1.2 if progress.pinned == id else 0.9, -4.0)
+					open("dares"))
+	Kit.text(v, "Press a dare to follow it during the night. Press it again to stop.", 16, Kit.SOFT)
 	_first = Kit.button(v, "Back", go_back)
 	_first.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	if top != null and LocalInput.on_pad:
+		_first = top
+
+
+func tab_keys(row: HBoxContainer, go: Callable) -> void:
+	for k: int in 2:
+		var b: Button = Kit.button(row, ["<", ">"][k], go.bind(-1 if k == 0 else 1))
+		b.focus_mode = FOCUS_NONE
+		b.tooltip_text = "Q or LB" if k == 0 else "E or RB"
+		var sc: = Shortcut.new()
+		var key: = InputEventKey.new()
+		key.physical_keycode = KEY_Q if k == 0 else KEY_E
+		var pad: = InputEventJoypadButton.new()
+		pad.button_index = JOY_BUTTON_LEFT_SHOULDER if k == 0 else JOY_BUTTON_RIGHT_SHOULDER
+		pad.pressed = true
+		sc.events = [key, pad]
+		b.shortcut = sc
+		b.shortcut_feedback = false
+		if k == 0:
+			row.move_child(b, 0)
+
+
+func _dare_tab(by: int) -> void:
+	dare_tab = posmod(dare_tab + by, Db.DARE_KINDS.size())
+	open("dares")
 
 
 
@@ -777,7 +1154,7 @@ func _draw_map(c: Control) -> void:
 func _page_tale() -> void:
 	var v: VBoxContainer = _frame()
 	_head(v, "Storybook")
-	Kit.text(v, "%d of %d pages. There is a torn one lying about in every place." % [progress.pages.size(), Story.PAGES.size()], 18, Kit.SOFT)
+	Kit.text(v, "%d of %d pages. There is a torn one lying about in most places, and one somewhere else." % [progress.pages.size(), Story.PAGES.size()], 18, Kit.SOFT)
 	var h: HBoxContainer = Kit.row(v, 18)
 	h.size_flags_vertical = SIZE_EXPAND_FILL
 	var left: = Control.new()
@@ -891,7 +1268,7 @@ func _page_begin() -> void:
 	if _panel == 2 and _tale == Story.INTRO:
 		Sfx.play("gong", 0.9, -2.0)
 	var l: Label = Kit.wrap(Kit.panel(v, Kit.RIM, Vector2(34, 16)), part[1], 25, Kit.PAPER)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.custom_minimum_size.y = 118
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.visible_ratio = 0.0
@@ -926,12 +1303,22 @@ func _began() -> void:
 		open("tale")
 
 
+func _focus_frame(p: PanelContainer) -> void:
+	var was: StyleBox = p.get_theme_stylebox("panel")
+	var pad: = Vector2(was.content_margin_left, was.content_margin_top) if was != null else Vector2(14, 8)
+	var lit: StyleBox = Kit.box(Kit.GLASS, Kit.GOLD, 3, 0, pad)
+	p.focus_entered.connect(func() -> void: p.add_theme_stylebox_override("panel", lit))
+	p.focus_exited.connect(func() -> void: p.add_theme_stylebox_override("panel", was))
+	Kit.feel(p)
+
+
 func _pair(g: Node, on: bool, pics: Array, name_: String, what: String, clue: String) -> void:
 	var p: PanelContainer = Kit.panel(g, Kit.GOLD if on else Color(1, 1, 1, 0.12), Vector2(14, 8))
 	p.size_flags_horizontal = SIZE_EXPAND_FILL
 	p.focus_mode = FOCUS_ALL
 	p.mouse_filter = MOUSE_FILTER_PASS
 	p.custom_minimum_size.x = 540
+	_focus_frame(p)
 	var h: HBoxContainer = Kit.row(p, 8)
 	for i: int in pics.size():
 		var t: TextureRect = Kit.icon(h, pics[i], 44)
@@ -945,15 +1332,19 @@ func _pair(g: Node, on: bool, pics: Array, name_: String, what: String, clue: St
 
 
 
+const TABS: PackedStringArray = ["Sound and comfort", "Picture", "Words and screen", "Controller", "Buttons"]
 var _leaf_: int = 0
+var _focus_key: String = ""
 
 func _page_settings() -> void:
 	var v: VBoxContainer = _frame(Vector2(56, 24))
 	_head(v, "Settings")
 	var tabs: HBoxContainer = Kit.row(v, 10)
-	for k: int in 3:
-		var b: Button = Kit.button(tabs, ["Sound and comfort", "Picture", "Buttons"][k], func() -> void:
+	_leaf_ = clampi(_leaf_, 0, TABS.size() - 1)
+	for k: int in TABS.size():
+		var b: Button = Kit.button(tabs, TABS[k], func() -> void:
 			_leaf_ = k
+			_focus_key = ""
 			open("settings"))
 		if k == _leaf_:
 			b.add_theme_stylebox_override("normal", Kit.box(Color("4a5096"), Kit.GOLD, 3, 6, Vector2(18, 8)))
@@ -966,10 +1357,12 @@ func _page_settings() -> void:
 	var c: VBoxContainer = Kit.col(p, 7)
 	match _leaf_:
 		0:
-			for s: Array in [["Volume", "master"], ["Music", "music"], ["Effects", "sfx"], ["Weapon sounds", "weapons"], ["Mouse speed", "look"], ["Stick speed", "pad_look"], ["Screen shake", "shake"]]:
+			for s: Array in [["Volume", "master"], ["Music", "music"], ["Effects", "sfx"], ["Weapon sounds", "weapons"], ["Screen shake", "shake"]]:
 				_slider(c, s[0], s[1])
-			_choices(c, [["Size of words", Options.WORD_NAMES, "words"], ["Game speed (alone)", Options.SPEED_NAMES, "speed"]])
-			_switches(c, 2, [["Softer lights and flashes", "calm"], ["Rarity diamonds on cards", "dots"], ["Hold jump to keep hopping", "autohop"], ["Look up and down the other way", "invert"], ["Rumble", "rumble"], ["Damage numbers", "numbers"], ["Ring under your hero", "ring"]])
+			_rows_feel(c)
+			_choices(c, [["Game speed (alone)", Options.SPEED_NAMES, "speed"]])
+			_switches(c, 2, [["Softer lights and flashes", "calm"], ["Hold jump to keep hopping", "autohop"], ["Quiet when the game is in the background", "mute_away"]])
+			_helper_rows(c)
 		1:
 			var pr: HBoxContainer = Kit.row(c, 14)
 			Kit.text(pr, "Looks", 21, Kit.PAPER)
@@ -978,26 +1371,38 @@ func _page_settings() -> void:
 				how.add_item(w)
 			if Options.looks_now() < 0:
 				how.add_item("My own")
-			how.selected = Options.looks_now() if Options.looks_now() >= 0 else 3
+			how.selected = Options.looks_now() if Options.looks_now() >= 0 else Options.LOOK_NAMES.size()
+			how.set_meta("key", "looks")
 			how.item_selected.connect(func(i: int) -> void:
 				Sfx.play("click", 1.0, -6.0)
-				if i < 3:
+				_focus_key = "looks"
+				if i < Options.LOOK_NAMES.size():
 					Options.looks(i)
 					get_tree().call_group("main", "apply_options")
 				open.call_deferred("settings"))
 			pr.add_child(how)
 			Kit.text(pr, "Low is for computers that stutter", 18, Kit.SOFT)
-			_choices(c, [["Pixels", PackedStringArray(["Off", "Fine", "Chunky"]), "pixels"], ["Marks of an attack", Options.MARK_NAMES, "marks"]])
-			_slider(c, "Your shots", "shots")
-			_slider(c, "Field of view", "fov")
-			_switches(c, 3, [["Full screen", "fullscreen"], ["V-sync", "vsync"], ["Shadows", "shadows"], ["Grass", "grass"], ["Smooth edges", "smooth"], ["Simple crowd", "light"], ["Speed lines", "lines"], ["Auto detail", "auto"]])
-			_switches(c, 1, [["Clear view when it gets busy", "thin"]])
-			Kit.wrap(c, "Auto detail draws less by itself when it gets slow. Grass, crowd and numbers change in the next place. \"Your shots\" makes your own weapons see-through.", 18, Kit.SOFT)
+			_choices(c, [["Pixels", PackedStringArray(["Off", "Fine", "Chunky"]), "pixels"]])
+			_choices(c, [["Frame cap", Options.FPS_NAMES, "fps"], ["Render scale", Options.SCALE_NAMES, "scale"]])
+			_choices(c, [["Marks of an attack", Options.MARK_NAMES, "marks"], ["Colour-blind help", Options.CVD_NAMES, "cvd"]])
+			_slider(c, "Your shots", "shots").set_meta("key", "shots")
+			_slider(c, "Field of view", "fov").set_meta("key", "fov")
+			_switches(c, 3, [["Full screen", "fullscreen"], ["V-sync", "vsync"], ["Shadows", "shadows"], ["Grass", "grass"], ["Smooth edges", "smooth"], ["Simple crowd", "light"], ["Speed lines", "lines"], ["Auto detail", "auto"], ["Foe outlines", "rim"], ["Clear view when busy", "thin"], ["Show frames per second", "fps_show"]])
+			Kit.wrap(c, "Auto detail draws less by itself when it gets slow; turn it off if you cap frames outside the game. A frame cap of 40 is smooth when the Deck's screen is set to 40 Hz. Below 100% render scale is faster and a little softer. \"Your shots\" makes your own weapons see-through. Colour-blind help changes safe places, marks and burrow rings to colours you can tell apart.", 18, Kit.SOFT)
 		2:
+			_choices(c, [["Size of words", Options.WORD_NAMES, "words"], ["Size of the HUD", Options.HUD_NAMES, "hud_size"]])
+			_choices(c, [["Damage number size", Options.NUM_NAMES, "numsize"], ["Keep a corner free", Options.CORNER_NAMES, "corner"]])
+			_switches(c, 2, [["Damage numbers", "numbers"], ["Only big hits", "numfew"], ["Simple HUD", "simple"], ["Rarity marks on cards", "dots"], ["Ring under your hero", "ring"]])
+			Kit.wrap(c, "Simple HUD hides the speed meter, the foes-beaten count and the second goal line, and shows your items only when they change. \"Keep a corner free\" moves that corner's part of the HUD out of the way, for a camera when you stream. Damage numbers turn on or off in the next place.", 18, Kit.SOFT)
+		3:
+			_rows_pad(c)
+		_:
+			_slider(c, "Mouse speed", "look").set_meta("key", "look")
+			_switches(c, 1, [["Look up and down the other way", "invert"]])
 			var g: = GridContainer.new()
 			g.columns = 3
 			g.add_theme_constant_override("h_separation", 14)
-			g.add_theme_constant_override("v_separation", 3)
+			g.add_theme_constant_override("v_separation", 2)
 			c.add_child(g)
 			for title: String in ["", "Keyboard, mouse", "Gamepad"]:
 				Kit.text(g, title, 18, Kit.SOFT)
@@ -1008,13 +1413,94 @@ func _page_settings() -> void:
 				if Options.pads.has(a):
 					_binder(g, Options.pads, a, Options.pad_name)
 				else:
-					Kit.text(g, "Right trigger" if a == "fire" else "Left stick", 18, Kit.SOFT)
-			Kit.text(c, "The right trigger is your first skill too (Bill shoots), the left one slides.", 18, Kit.SOFT)
-			Kit.button(c, "Reset buttons", func() -> void:
+					Kit.text(g, LocalInput.trig_word(true) if a == "fire" else "Left stick", 18, Kit.SOFT)
+			var foot: HBoxContainer = Kit.row(c, 14)
+			Kit.button(foot, "Reset buttons", func() -> void:
 				Options.reset_bindings()
 				open("settings")).size_flags_horizontal = SIZE_SHRINK_BEGIN
+			Kit.text(foot, "%s also uses your first skill (Bill shoots with it)." % LocalInput.trig_word(true), 18, Kit.SOFT)
 	Kit.push(v)
-	Kit.button(v, "Back", go_back).size_flags_horizontal = SIZE_SHRINK_BEGIN
+	var low: HBoxContainer = Kit.row(v, 12)
+	Kit.button(low, "Back", go_back).size_flags_horizontal = SIZE_SHRINK_BEGIN
+	_rows_more(low)
+	if not _focus_key.is_empty():
+		var at: Control = _keyed(c, _focus_key)
+		if at != null:
+			_first = at
+
+
+func _keyed(n: Node, k: String) -> Control:
+	for ch: Node in n.get_children():
+		if ch is Control and ch.has_meta("key") and str(ch.get_meta("key")) == k:
+			return ch as Control
+		var deep: Control = _keyed(ch, k)
+		if deep != null:
+			return deep
+	return null
+
+
+func _rows_feel(c: Node) -> void:
+	_slider(c, "Camera motion", "motion").set_meta("key", "motion")
+	_switches(c, 2, [["Hit pause", "hitstop"], ["Turn to face a boss", "bossturn"]])
+	var h: HBoxContainer = Kit.row(c, 14)
+	var calm: Button = Kit.button(h, "Calm camera", func() -> void:
+		for kv: Array in [["motion", 0.3], ["bossturn", false], ["shake", 0.3], ["lines", false]]:
+			Options.values[kv[0]] = kv[1]
+		Options.save()
+		_focus_key = "calm_camera"
+		get_tree().call_group("main", "apply_options")
+		open.call_deferred("settings"))
+	calm.set_meta("key", "calm_camera")
+	calm.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	calm.size_flags_vertical = SIZE_SHRINK_CENTER
+	var l: Label = Kit.wrap(h, "Camera motion is how much the camera leans, zooms and turns by itself. Screen shake is separate.", 18, Kit.SOFT)
+	l.size_flags_horizontal = SIZE_EXPAND_FILL
+
+
+func _rows_pad(c: Node) -> void:
+	for s: Array in [["Stick speed", "pad_look"], ["Stick up and down speed", "pad_look_y"], ["Stick dead zone", "dead"], ["Rumble strength", "rumble_power"]]:
+		var sl: HSlider = _slider(c, s[0], s[1])
+		sl.set_meta("key", s[1])
+		(sl.get_parent().get_child(0) as Control).custom_minimum_size.x = 250
+	_choices(c, [["Button names", Options.PAD_WORD_NAMES, "pad_words"], ["Camera follows on a pad", PackedStringArray(["Off", "Gentle", "Strong"]), "follow"]])
+	_switches(c, 3, [["Rumble", "rumble"], ["Swap sticks", "swap"], ["Look up and down the other way", "invert"]])
+	Kit.wrap(c, "Lower the dead zone if small moves feel slow. Raise it if your hero drifts or the moon sees you while you hold still.", 18, Kit.SOFT)
+
+
+func _rows_more(row: Node) -> void:
+	Kit.button(row, "Credits", func() -> void: open("credits")).size_flags_horizontal = SIZE_SHRINK_BEGIN
+	Kit.button(row, "Copy a report", copy_report).size_flags_horizontal = SIZE_SHRINK_BEGIN
+
+
+const Assist = preload("res://game/assist.gd")
+
+
+func _helper_rows(c: Node) -> void:
+	var box: VBoxContainer = Kit.col(Kit.panel(c, Color(1, 1, 1, 0.12), Vector2(14, 8)), 4)
+	var h: HBoxContainer = Kit.row(box, 14)
+	var r: Array = Assist.ROWS[0]
+	_assist_pick(h, r)
+	Kit.wrap(box, Assist.line(progress), 18, Kit.SOFT)
+	var more: HBoxContainer = Kit.row(c, 14)
+	for k: int in range(1, Assist.ROWS.size()):
+		_assist_pick(more, Assist.ROWS[k])
+
+
+func _assist_pick(h: Node, r: Array) -> void:
+	Kit.text(h, r[1], 21, Kit.PAPER)
+	var o: = OptionButton.new()
+	for w: String in r[2]:
+		o.add_item(w)
+	o.selected = Assist.pick(r[0])
+	o.set_meta("key", r[0])
+	o.item_selected.connect(func(i: int) -> void:
+		Sfx.play("click", 1.0, -6.0)
+		Assist.choose(r[0], i)
+		_focus_key = r[0]
+		get_tree().call_group("main", "apply_options")
+		if r[0] == "helper":
+			open.call_deferred("settings"))
+	h.add_child(o)
 
 
 func _choices(c: Node, rows: Array) -> void:
@@ -1025,6 +1511,7 @@ func _choices(c: Node, rows: Array) -> void:
 		for w: String in r[1]:
 			o.add_item(w)
 		o.selected = Options.get_value(r[2])
+		o.set_meta("key", r[2])
 		o.item_selected.connect(func(i: int) -> void:
 			Sfx.play("click", 1.0, -6.0)
 			_change(r[2], i))
@@ -1039,8 +1526,12 @@ func _switches(c: Node, columns: int, rows: Array) -> void:
 	for r: Array in rows:
 		var t: = CheckButton.new()
 		t.text = r[0]
-		t.add_theme_font_size_override("font_size", 21)
-		t.button_pressed = Options.get_value(r[1])
+		t.add_theme_font_size_override("font_size", 24)
+		for f: String in ["font_pressed_color", "font_hover_pressed_color"]:
+			t.add_theme_color_override(f, Kit.PAPER)
+		t.add_theme_color_override("font_focus_color", Kit.GOLD)
+		t.button_pressed = bool(Options.values.get(r[1], Options.DEFAULTS.get(r[1], false)))
+		t.set_meta("key", r[1])
 		t.toggled.connect(func(on: bool) -> void:
 			Sfx.play("click", 1.0, -6.0)
 			_change(r[1], on))
@@ -1048,6 +1539,7 @@ func _switches(c: Node, columns: int, rows: Array) -> void:
 
 
 func _change(k: String, val: Variant) -> void:
+	_focus_key = k
 	Options.set_value(k, val)
 	get_tree().call_group("main", "apply_options")
 
@@ -1069,7 +1561,8 @@ func _slider(parent: Node, label: String, key: String) -> HSlider:
 	n.custom_minimum_size.x = 36
 	s.value_changed.connect(func(x: float) -> void:
 		n.text = "%d" % roundi(x * 100)
-		_change(key, x)
+		Options.set_later(key, x)
+		get_tree().call_group("main", "apply_options")
 		Sfx.play("click", 1.0, -8.0))
 	return s
 
@@ -1098,6 +1591,8 @@ func _input(e: InputEvent) -> void:
 	if not _wait.is_empty():
 		_listen(e)
 		return
+	if page == "settings" and _settings_leaf(e):
+		return
 	if page == "pause" and e is InputEventKey and e.is_pressed() and not e.is_echo() and (e as InputEventKey).physical_keycode == Options.keys["sheet"]:
 		get_viewport().set_input_as_handled()
 		go_back()
@@ -1110,6 +1605,9 @@ func _input(e: InputEvent) -> void:
 			Sfx.play("evolve" if progress.endless else "whoosh", 1.0, -3.0)
 			open("title")
 			_whisper("Endless Zs" if progress.endless else "Back to your own Zs")
+	if page in ["cards", "picks"] and _card_keys(e):
+		get_viewport().set_input_as_handled()
+		return
 	if page in CARDS and _by_accident(e):
 		get_viewport().set_input_as_handled()
 
@@ -1125,9 +1623,13 @@ func _whisper(words: String) -> void:
 
 
 func _listen(e: InputEvent) -> void:
+	var pad: bool = is_same(_wait[0], Options.pads)
+	if pad and e is InputEventJoypadMotion and (e as InputEventJoypadMotion).axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT] and (e as InputEventJoypadMotion).axis_value > 0.6:
+		Options.bind(Options.pads, _wait[1], Options.TRIG_L if (e as InputEventJoypadMotion).axis == JOY_AXIS_TRIGGER_LEFT else Options.TRIG_R)
+		_heard()
+		return
 	if e is InputEventMouseMotion or e is InputEventJoypadMotion or not e.is_pressed():
 		return
-	var pad: bool = is_same(_wait[0], Options.pads)
 	var code: int = 0
 	if e is InputEventKey:
 		if (e as InputEventKey).physical_keycode == KEY_ESCAPE:
@@ -1146,6 +1648,26 @@ func _listen(e: InputEvent) -> void:
 		_heard()
 
 
+func _settings_leaf(e: InputEvent) -> bool:
+	if not e.is_pressed() or e.is_echo():
+		return false
+	var way: int = 0
+	if e is InputEventJoypadButton:
+		var b: int = (e as InputEventJoypadButton).button_index
+		way = -1 if b == JOY_BUTTON_LEFT_SHOULDER else 1 if b == JOY_BUTTON_RIGHT_SHOULDER else 0
+	elif e is InputEventKey:
+		var k: Key = (e as InputEventKey).physical_keycode
+		way = -1 if k == KEY_PAGEUP else 1 if k == KEY_PAGEDOWN else 0
+	if way == 0:
+		return false
+	get_viewport().set_input_as_handled()
+	_leaf_ = posmod(_leaf_ + way, TABS.size())
+	_focus_key = ""
+	Sfx.play("click", 1.0, -6.0)
+	open("settings")
+	return true
+
+
 func _heard() -> void:
 	get_viewport().set_input_as_handled()
 	_wait = []
@@ -1161,30 +1683,209 @@ func _by_accident(e: InputEvent) -> bool:
 	return (e is InputEventMouseButton or e is InputEventJoypadButton) and e.is_pressed() and Time.get_ticks_msec() - _open_at < CALM
 
 
+var _banishing: bool = false
+var _hold: Tween
+var _hold_bar: ColorRect
+var _tip_run: Object = null
+
+func _card_keys(e: InputEvent) -> bool:
+	var key: int = int((e as InputEventKey).physical_keycode) if e is InputEventKey else -1
+	var pad: int = int((e as InputEventJoypadButton).button_index) if e is InputEventJoypadButton else -1
+	if key < 0 and pad < 0 or run == null:
+		return false
+	var skip_key: bool = key >= 0 and key == int(Options.keys.get("gadget", KEY_F)) or pad >= 0 and pad == int(Options.pads.get("gadget", JOY_BUTTON_Y))
+	if not e.is_pressed():
+		if page == "cards" and skip_key:
+			_let_go()
+			return true
+		return false
+	if e.is_echo():
+		return key >= 0 and key != KEY_ESCAPE and key != KEY_F11
+	if page == "cards" and (key == KEY_ESCAPE or pad == JOY_BUTTON_B):
+		if _banishing:
+			_ban_mode(false)
+			return true
+		return pad == JOY_BUTTON_B
+	if Time.get_ticks_msec() - _open_at < CALM:
+		return false
+	var n: int = run.offers.size() if page == "cards" else run.picks.size()
+	var i: int = maxi([KEY_1, KEY_2, KEY_3, KEY_4].find(key), [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4].find(key)) if key >= 0 else -1
+	if i >= 0:
+		if i < n:
+			if page == "cards":
+				_pick(i)
+			else:
+				_take(run.picks[i])
+		return true
+	if page != "cards":
+		return false
+	if key == KEY_R or pad == JOY_BUTTON_X:
+		_reroll()
+		return true
+	if key == KEY_B or pad == JOY_BUTTON_LEFT_SHOULDER:
+		_ban_mode(not _banishing)
+		return true
+	if skip_key:
+		_hold_skip()
+		return true
+	return false
+
+
+func _tool_word(key: String, pad: String) -> String:
+	return pad if LocalInput.on_pad else key
+
+
 func _page_cards() -> void:
 	var v: VBoxContainer = _frame(Vector2(40, 30))
 	Kit.push(v)
-	var inside: VBoxContainer = _tall(v, Kit.GOLD)
+	var red: Color = Db.RARITY_COLOR[Db.DEVIL]
+	var inside: VBoxContainer = _tall(v, red if _banishing else Kit.GOLD)
 	var first: bool = run.level <= run.pending
 	Kit.shout(inside, "For the road" if first else "Level up!", 52, Kit.GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if run.offers.size() < 4:
-		Kit.text(inside, "Pick one" if first else "Level %d. Pick one" % (run.level - run.pending + 1), 18, Kit.SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var at: int = run.level - run.pending + 1
+	var sub: String = "Pick one" if first else "Level %d. Pick one" % at
+	if run.pending >= 2:
+		sub = "Pick %d" % run.pending if first else "Levels %d and %d: pick 2" % [at, at + 1] if run.pending == 2 else "Levels %d to %d: pick %d" % [at, run.level, run.pending]
+	if _banishing:
+		sub = "Pick a card to banish for tonight"
+	if run.offers.size() < 4 or run.pending >= 2 or _banishing:
+		Kit.text(inside, sub, 18, red.lightened(0.3) if _banishing else Kit.SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if run.tools_shown() and progress != null and not progress.told.has("reroll"):
+		progress.told["reroll"] = true
+		_tip_run = run
+	if _tip_run == run and not _banishing:
+		Kit.wrap(inside, "New: Reroll deals again. Banish takes a card away for the rest of the night.", 16, Kit.GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_auto = null
 	if run.co != null:
 		_auto = Kit.text(inside, "", 18, Kit.SOFT)
 		_auto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_count_down()
 	var row: VBoxContainer = Kit.col(inside, 8)
+	var gold: int = _gold(run.offers.map(func(o: Dictionary) -> String: return str(o["id"])), run.offers.map(func(o: Dictionary) -> int: return int(o["rarity"])))
 	for i: int in run.offers.size():
 		var o: Dictionary = run.offers[i]
-		_big_card(row, i, o["id"], o["name"], o["tag"], Array(o["lines"]) + _hint(o["id"]), int(o["rarity"]), _pick.bind(i))
+		_big_card(row, i, o["id"], o["name"], o["tag"], Array(o["lines"]) + _hint(o["id"]), int(o["rarity"]), _pick.bind(i), _mark(o["id"]) if i == gold else [])
+	if gold >= 0 and _dealt and not _banishing:
+		row.create_tween().tween_callback(func() -> void: Sfx.reveal(2, -6.0)).set_delay(0.07 * run.offers.size() + 0.1)
 	var low: HBoxContainer = Kit.row(v, 12)
 	low.alignment = BoxContainer.ALIGNMENT_CENTER
-	_tool(low, "Skip for coins", run.skips, "F", func() -> void:
-		run.skip()
-		resume.emit())
+	if run.tools_shown():
+		var rb: Button = Kit.button(low, ("Reroll (%s): %d left" % [_tool_word("R", Options.pad_name(JOY_BUTTON_X)), run.rerolls_left]) if run.rerolls_left > 0 else ("Reroll (%s): %d coins" % [_tool_word("R", Options.pad_name(JOY_BUTTON_X)), run.reroll_price()]), _reroll)
+		rb.name = "tool_R"
+		rb.disabled = not run.can_reroll() or _banishing
+		var bb: Button = Kit.button(low, ("Cancel (%s)" % _tool_word("B", Options.pad_name(JOY_BUTTON_LEFT_SHOULDER))) if _banishing else ("Banish (%s): %d left" % [_tool_word("B", Options.pad_name(JOY_BUTTON_LEFT_SHOULDER)), run.banishes_left]), func() -> void: _ban_mode(not _banishing))
+		bb.name = "tool_B"
+		bb.disabled = run.banishes_left <= 0 and not _banishing
+	var sb: Button = Kit.button(low, "Skip (hold %s): +%d coins, %d left" % [_tool_word(Options.key_name(int(Options.keys.get("gadget", KEY_F))), Options.pad_name(int(Options.pads.get("gadget", JOY_BUTTON_Y)))), roundi(8.0 + run.minutes() * 2.0), run.skips], _skip_now)
+	sb.name = "tool_F"
+	sb.disabled = run.skips <= 0 or _banishing
+	_hold_bar = ColorRect.new()
+	_hold_bar.color = Color(Kit.GOLD, 0.55)
+	_hold_bar.mouse_filter = MOUSE_FILTER_IGNORE
+	sb.add_child(_hold_bar)
+	_hold_bar.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	_hold_bar.offset_top = -5.0
+	_hold_bar.scale.x = 0.0
 	Kit.push(v)
 	_mine(v)
+
+
+func _ban_mode(on: bool) -> void:
+	if on and (not run.tools_shown() or run.banishes_left <= 0):
+		return
+	if on == _banishing:
+		return
+	_banishing = on
+	Sfx.play("click", 0.7 if on else 1.0, -6.0)
+	_redeal(false)
+
+
+func _reroll() -> void:
+	if Time.get_ticks_msec() - _open_at < CALM or _banishing or not run.reroll():
+		return
+	Sfx.play("card", 1.25, -3.0)
+	_redeal(true)
+	_open_at = Time.get_ticks_msec() - CALM + 250
+
+
+func _hold_skip() -> void:
+	if run.skips <= 0 or _banishing or (_hold != null and _hold.is_valid() and _hold.is_running()):
+		return
+	_hold = _root.create_tween()
+	if is_instance_valid(_hold_bar):
+		_hold.tween_property(_hold_bar, "scale:x", 1.0, 0.5).from(0.0)
+	else:
+		_hold.tween_interval(0.5)
+	_hold.tween_callback(func() -> void:
+		_hold = null
+		_skip_now())
+
+
+func _let_go() -> void:
+	if _hold != null and _hold.is_valid():
+		_hold.kill()
+	_hold = null
+	if is_instance_valid(_hold_bar):
+		_hold_bar.scale.x = 0.0
+
+
+func _skip_now() -> void:
+	if Time.get_ticks_msec() - _open_at < CALM or run.skips <= 0 or _banishing:
+		return
+	Sfx.play("card", 0.8, -4.0)
+	run.skip()
+	_next_card()
+
+
+func _next_card() -> void:
+	_let_go()
+	_banishing = false
+	if run.pending > 0:
+		run.more_cards(true)
+		if not run.offers.is_empty():
+			_redeal(false)
+			_open_at = Time.get_ticks_msec() - CALM + 250
+			return
+	resume.emit()
+
+
+func _redeal(fresh: bool) -> void:
+	if _root == null:
+		return
+	_let_go()
+	for c: Node in _root.get_children():
+		if c is CanvasItem:
+			(c as CanvasItem).visible = false
+		c.queue_free()
+	_first = null
+	_fitted = Vector2.ZERO
+	_dealt = fresh
+	_page_cards()
+	_dealt = true
+	if _first != null and LocalInput.on_pad:
+		_first.grab_focus.call_deferred()
+	if not fresh:
+		_root.modulate.a = 0.45
+		_root.create_tween().tween_property(_root, "modulate:a", 1.0, 0.12)
+
+
+# AD-23: the one card on a page that finishes a pair or set you half hold (highest rarity wins). -1 for none.
+func _gold(ids: Array, rares: Array) -> int:
+	var best: int = -1
+	for i: int in ids.size():
+		if not _mark(ids[i]).is_empty() and (best < 0 or int(rares[i]) > int(rares[best])):
+			best = i
+	return best
+
+
+func _mark(id: String) -> Array:
+	var p: Dictionary = run.goes_with(id)
+	if not p.is_empty() and not (run.has(id) and run.has(str(p["b"] if p["a"] == id else p["a"]))):
+		return ["MAKES A PAIR: " + str(p["name"]).to_upper(), str(p["b"] if p["a"] == id else p["a"])]
+	for k: String in Db.SETS:
+		if (Db.SETS[k]["of"] as Array).has(id) and not run.sets.has(k) and not run.items.has(id) and run.set_count(k) > 0:
+			return ["%d OF 3 FOR %s" % [run.set_count(k) + 1, str(Db.SETS[k]["name"]).to_upper()], ""]
+	return []
 
 
 func _count_down() -> void:
@@ -1212,17 +1913,33 @@ func _tool(low: Node, words: String, left: int, key: String, go: Callable) -> vo
 func _pick(i: int) -> void:
 	if Time.get_ticks_msec() - _open_at < CALM:
 		return
+	if _banishing:
+		if run.banish(i):
+			_banishing = false
+			Sfx.play("whoosh", 0.9, -4.0)
+			_redeal(false)
+			_open_at = Time.get_ticks_msec() - CALM + 250
+		return
 	Sfx.play("card", 1.0, -2.0)
 	run.choose(i)
-	resume.emit()
+	_next_card()
 
 
 
-func _big_card(list: Node, i: int, pic: String, name_: String, tag: String, lines: Array, rare: int, go: Callable) -> void:
+func _big_card(list: Node, i: int, pic: String, name_: String, tag: String, lines: Array, rare: int, go: Callable, mark: Array = []) -> void:
 	var b: = Button.new()
 	b.custom_minimum_size = Vector2(700, 104 if page == "cards" and run.offers.size() > 3 else 112)
 	b.pressed.connect(go)
 	var c: Color = Db.RARITY_COLOR[rare]
+	if not mark.is_empty():
+		c = Kit.GOLD
+		tag = str(mark[0])
+	var ban: bool = _banishing and page == "cards"
+	if ban:
+		c = Db.RARITY_COLOR[Db.DEVIL]
+		b.disabled = not run.can_banish(i)
+		if b.disabled:
+			b.modulate = Color(1, 1, 1, 0.45)
 	var fill: Color = Kit.fill(rare)
 	b.add_theme_stylebox_override("normal", Kit.box(fill, c, 3))
 	b.add_theme_stylebox_override("hover", Kit.box(fill.lightened(0.14), c.lightened(0.3), 3))
@@ -1232,6 +1949,10 @@ func _big_card(list: Node, i: int, pic: String, name_: String, tag: String, line
 	list.add_child(b)
 	var h: HBoxContainer = Kit.row(b, 16)
 	h.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 12)
+	if page in ["cards", "picks"] and not LocalInput.on_pad and i < 4:
+		var num: Label = Kit.text(h, str(i + 1), 22, Kit.SOFT, Kit.bold)
+		num.size_flags_vertical = SIZE_SHRINK_CENTER
+		num.custom_minimum_size.x = 16
 	var slot: = PanelContainer.new()
 	slot.mouse_filter = MOUSE_FILTER_IGNORE
 	slot.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -1245,13 +1966,22 @@ func _big_card(list: Node, i: int, pic: String, name_: String, tag: String, line
 	var n: Label = Kit.text(top, name_, 25, Kit.PAPER)
 	n.size_flags_vertical = SIZE_SHRINK_CENTER
 	Kit.dots(top, rare)
-	var small: Label = Kit.text(top, tag, 16, c.lightened(0.35))
+	var small: Label = Kit.text(top, tag, 16, Kit.GOLD if not mark.is_empty() and not ban else c.lightened(0.35))
 	small.size_flags_vertical = SIZE_SHRINK_CENTER
 	small.size_flags_horizontal = SIZE_EXPAND_FILL
+	small.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	small.custom_minimum_size.x = 120
 	for l: Variant in lines:
 		var up: bool = str(l).begins_with("Made for") or (str(l).contains(" become ") or str(l).contains(" becomes ")) or str(l).begins_with("Your ") or str(l).begins_with("Makes ")
 		Kit.wrap(v, str(l), 18 if not up else 16, Kit.GOLD if up else Color("ffa0a0") if str(l).begins_with(CURSE) else Kit.PAPER).add_theme_constant_override("line_spacing", -4)
-	var room: Callable = func() -> void: b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, v.get_combined_minimum_size().y + 26.0)
+	if not mark.is_empty() and not str(mark[1]).is_empty():
+		var with_: = PanelContainer.new()
+		with_.mouse_filter = MOUSE_FILTER_IGNORE
+		with_.size_flags_vertical = SIZE_SHRINK_CENTER
+		with_.add_theme_stylebox_override("panel", Kit.box(Color("23264a"), Kit.GOLD, 2, 0, Vector2(4, 4)))
+		h.add_child(with_)
+		Kit.icon(with_, str(mark[1]), 36)
+	var room: Callable = _room.bind(b, v)
 	v.minimum_size_changed.connect(room)
 	room.call_deferred()
 	if i == 0:
@@ -1279,6 +2009,12 @@ func _big_card(list: Node, i: int, pic: String, name_: String, tag: String, line
 		h2.tween_property(pic_, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(hop)
 	b.focus_entered.connect(hop)
+
+
+
+func _room(b: Variant, v: Variant) -> void:
+	if is_instance_valid(b) and is_instance_valid(v):
+		(b as Button).custom_minimum_size.y = maxf((b as Button).custom_minimum_size.y, (v as Control).get_combined_minimum_size().y + 26.0)
 
 
 
@@ -1310,11 +2046,12 @@ func _page_picks() -> void:
 	Kit.text(inside, {Db.DEVIL: "Strong, and cursed. You keep both", Db.ANGEL: "Pick one. It costs nothing"}.get(kind, "Pick one"), 18, Kit.SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var row: VBoxContainer = Kit.col(inside, 8)
 	var best: int = 0
+	var gold: int = _gold(Array(run.picks), Array(run.picks).map(func(id: String) -> int: return mini(int(Db.item(id)["r"]), 3)))
 	for i: int in run.picks.size():
 		var d: Dictionary = Db.item(run.picks[i])
 		var have: int = int(run.items.get(d["id"], 0))
 		best = maxi(best, int(d["r"]) if int(d["r"]) < 4 else 3)
-		_big_card(row, i, d["id"], d["name"], _what_kind(d["id"]) + ("YOU HAVE %d" % have if have > 0 else "NEW"), [run.words_of(d["id"], true)] + ([CURSE + d["curse"]] if d.has("curse") else []) + _hint(d["id"]), int(d["r"]), _take.bind(d["id"]))
+		_big_card(row, i, d["id"], d["name"], _what_kind(d["id"]) + ("YOU HAVE %d" % have if have > 0 else "NEW"), [run.words_of(d["id"], true)] + ([CURSE + d["curse"]] if d.has("curse") else []) + _hint(d["id"]), int(d["r"]), _take.bind(d["id"]), _mark(d["id"]) if i == gold and kind < 4 else [])
 	if kind != Db.DEVIL and _dealt:
 		row.create_tween().tween_callback(func() -> void: Sfx.reveal(best, -4.0)).set_delay(0.07 * run.picks.size() + 0.1)
 	if kind in [Db.DEVIL, Db.ANGEL]:
@@ -1341,7 +2078,7 @@ func _hint(id: String) -> Array:
 	if not f.is_empty():
 		o.push_front(f)
 	elif int(run.items.get(id, 0)) >= 2 and Db.item(id).has("add"):
-		o.append("From the third on, one more adds only half")
+		o.append("From the third on, one more adds about a third")
 	return o
 
 
@@ -1402,11 +2139,9 @@ func _page_pause() -> void:
 	Kit.button(b, "Synergies", func() -> void: open("book"))
 	Kit.button(b, "Storybook", func() -> void: open("tale"))
 	Kit.button(b, "Settings", func() -> void: open("settings"))
-	if run.co == null and not run.lesson and not run.kept_.is_empty() and run.night.day.is_empty():
+	if run.co == null and not run.lesson and run.night.day.is_empty() and run.night.strange.is_empty() and not Edition.demo() and progress.saving and run.can_put_down():
 		Kit.button(b, "Go on another day", func() -> void: put_down.emit())
-		Kit.wrap(b, "You go on from the start of this place, with what you had then", 15, Kit.SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	elif run.co == null and not run.lesson and run.deep() == 0 and run.night.day.is_empty() and not Edition.demo():
-		Kit.wrap(b, "Reach the second place, and you can stop and go on another day", 15, Kit.SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		Kit.wrap(b, "You go on in this place, with what you have now. What you opened stays open", 15, Kit.SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Kit.button(b, "Leave the lesson" if run.lesson else "End this night" if run.co == null else "End it for all" if run.co.host else "Go to bed", func() -> void: open("sure"))
 	_sheet(h)
 
@@ -1571,12 +2306,18 @@ func _page_results() -> void:
 		_pop(bye, 0.2)
 	if not run.night.day.is_empty():
 		var first: Array = progress.daily_first.get(run.night.day, [run.night.score()])
-		var best: Label = Kit.text(v, "The Dream of the Day: %s points. First try: %s. Best today: %s" % [Kit.many(run.night.score()), Kit.many(int(first[0])), Kit.many(int(progress.daily.get(run.night.day, 0)))], 21, NightPages.EDGE)
+		var best: Label = Kit.text(v, "The Dream of the Day: %s points. First try: %s. Best today: %s. %d dreams in all" % [Kit.many(run.night.score()), Kit.many(int(first[0])), Kit.many(int(progress.daily.get(run.night.day, 0))), progress.dreams], 21, NightPages.EDGE)
 		best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_pop(best, 0.2)
 		var soon: Label = Kit.text(v, Nights.tomorrow(run.night.day), 18, Kit.SOFT)
 		soon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_pop(soon, 0.15)
+	if not run.night.strange.is_empty():
+		var sd: Dictionary = Nights.strange(run.night.strange)
+		var did: bool = progress.strange_zs > 0
+		var sl: Label = Kit.text(v, "Strange night: %s. %s" % [sd.get("name", ""), "Done! +%d Zs" % progress.strange_zs if did else "Done before" if progress.strange.has(run.night.strange) else "Not this time"], 21, NightPages.EDGE)
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_pop(sl, 0.2)
 	if _result.has("recap"):
 		var recap: Label = Kit.wrap(v, _result["recap"], 19, Kit.SOFT)
 		recap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1603,7 +2344,8 @@ func _page_results() -> void:
 	_pop(p, 0.12)
 	var whole: Callable = func(x: float) -> String: return Kit.many(roundf(x))
 	var tick_: int = 0
-	for r: Array in [["Stayed up for", run.time, func(x: float) -> String: return Kit.clock(x)], ["Bad dreams beaten", run.kills, whole], ["Level", run.level, whole], ["Moon", 1.0, func(_x: float) -> String: return run.mood_name()], ["Bosses", run.boss_kills, whole], ["Chests", run.chests, whole]]:
+	var helped: bool = run.get("helped") == true
+	for r: Array in [["Night", 1.0, func(_x: float) -> String: return str(run.level_def["name"]) + ("  \u00B7  Helped" if helped else "") + ("  \u00B7  %d rules" % run.night.custom if run.night.custom > 0 else "")], ["Stayed up for", run.time, func(x: float) -> String: return Kit.clock(x)], ["Bad dreams beaten", run.kills, whole], ["Level", run.level, whole], ["How awake the moon got", 1.0, func(_x: float) -> String: return run.mood_name()], ["Bosses", run.boss_kills, whole], ["Chests", run.chests, whole]]:
 		Kit.text(g, r[0], 20, Kit.SOFT).size_flags_horizontal = SIZE_EXPAND_FILL
 		_count(Kit.text(g, "", 22, Kit.PAPER, Kit.bold), r[1], r[2], 0.2, 1.0 + tick_ * 0.09)
 		tick_ += 1
@@ -1618,16 +2360,29 @@ func _page_results() -> void:
 		Kit.text(g, "for the coins you kept", 16, Kit.SOFT)
 		var part: Label = Kit.text(g, "%d of them" % kept, 16, Kit.SOFT)
 		part.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if progress.dare_zs > 0:
+		Kit.text(g, "for dares done", 16, Kit.SOFT)
+		Kit.text(g, "%d of them" % progress.dare_zs, 16, Kit.SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_next_panel(p.get_parent(), p, 2 if _result.has("recap") and _result.has("close") else 3)
+	if run.night.day.is_empty():
+		var seed_l: Label = Kit.text(g, "Seed %d" % run.seed_, 16, Kit.SOFT)
+		seed_l.tooltip_text = "The same seed gives the same places and wishes"
+		Kit.text(g, "", 16)
 	var c: VBoxContainer = Kit.col(q, 7)
 	_pop(q, 0.12)
-	Kit.text(c, "Who did the work", 18, Kit.SOFT, Kit.bold)
+	Kit.text(c, "Who did the damage", 18, Kit.SOFT, Kit.bold)
 	var sums: Array = _result["dealt"]
 	var most: float = 1.0
 	for s: Array in sums:
 		most = maxf(most, s[1])
 	for s: Array in sums:
 		var row: HBoxContainer = Kit.row(c, 10)
-		Kit.icon(row, s[0], 34)
+		Kit.icon(row, "goldstars" if s[0] == "rest" else s[0], 34)
+		var w_: Dictionary = run.arms.find(s[0]) if s[0] != "rest" else {}
+		var nm: Label = Kit.text(row, "Items and skills" if s[0] == "rest" else str(w_["def"]["evo"] if w_.get("evo", false) else w_["def"]["name"]) if not w_.is_empty() else Db.named(s[0]), 15, Kit.SOFT)
+		nm.custom_minimum_size.x = 120
+		nm.clip_text = true
+		nm.size_flags_vertical = SIZE_SHRINK_CENTER
 		var bar: = ProgressBar.new()
 		bar.show_percentage = false
 		bar.max_value = most
@@ -1643,20 +2398,54 @@ func _page_results() -> void:
 		_count(n, s[1], whole, 0.16, 0.8)
 		_show.parallel().tween_property(bar, "value", s[1], 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var done: PackedStringArray = _result["dares"]
+	var news: int = done.size() + int(run.news.size() > 0) + progress.woke.size()
 	var room: int = 5 - int(_result.has("recap")) - int(_result.has("close"))
-	for id: String in done.slice(0, room - 1 if done.size() > room else room):
+	var into: VBoxContainer = c
+	if news > room:
+		var sc: = ScrollContainer.new()
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.follow_focus = true
+		sc.custom_minimum_size.y = maxf(2.0, float(room)) * 30.0
+		c.add_child(sc)
+		into = Kit.col(sc, 4)
+		into.size_flags_horizontal = SIZE_EXPAND_FILL
+	for id: String in done:
 		var gives: String = Progress.opens(id)
-		var d: Label = Kit.wrap(c, "Dare done: %s%s" % [Db.DARES[id][0], " (opens %s)" % gives if not gives.is_empty() else ""], 19, Kit.GOLD)
-		_pop(d, 0.15, "dare")
-	if done.size() > room:
-		_pop(Kit.text(c, "And %d more dares" % (done.size() - room + 1), 19, Kit.GOLD), 0.15)
+		var d: Label = Kit.wrap(into, "Dare done: %s +%d Zs%s" % [Db.DARES[id][0], Db.dare_zs(id), " (opens %s)" % gives if not gives.is_empty() else ""], 19, Kit.GOLD)
+		_pop(d, 0.15 if into == c else 0.05, "dare")
 	if run.news.size() > 0:
-		_pop(Kit.wrap(c, "New way open: %s" % " and ".join(run.news), 19, Kit.TEAL), 0.15, "gate")
-	if _result.has("next"):
-		_pop(Kit.wrap(c, _result["next"], 19, Kit.TEAL), 0.15)
+		_pop(Kit.wrap(into, "New way open: %s" % " and ".join(run.news), 19, Kit.TEAL), 0.15, "gate")
+	for who: String in progress.woke:
+		_pop(Kit.wrap(into, "%s wakes up! Find them on the hero page" % who, 19, Kit.TEAL), 0.15, "dare")
+	if run.night.day.is_empty() and not run.lesson:
+		var left_: PackedStringArray = []
+		for id: String in run.trail:
+			if Story.PAGES.has(id) and not progress.pages.has(id) and Db.stage_at(id) >= 0:
+				left_.append(str(Db.STAGES[Db.stage_at(id)]["name"]).replace("The ", "the "))
+		if not left_.is_empty():
+			_pop(Kit.wrap(c, "You left a page behind in %s" % " and ".join(left_), 17, Kit.SOFT), 0.12)
+	if preload("res://game/assist.gd").offer(run, progress):
+		var off: HBoxContainer = Kit.row(v, 12)
+		off.alignment = BoxContainer.ALIGNMENT_CENTER
+		Kit.text(off, preload("res://game/assist.gd").OFFER, 18, Kit.TEAL).size_flags_vertical = SIZE_SHRINK_CENTER
+		var on_b: Button = Kit.button(off, preload("res://game/assist.gd").OFFER_BUTTON, func() -> void: pass)
+		on_b.pressed.connect(func() -> void:
+			preload("res://game/assist.gd").turn_on()
+			Options.save()
+			on_b.text = "It is on"
+			on_b.disabled = true)
+		on_b.size_flags_vertical = SIZE_SHRINK_CENTER
+		v.move_child(off, low.get_index())
+		_pop(off, 0.2)
 	_first = Kit.button(low, "Go again" if not _result.get("party", false) else "Back to the room", func() -> void: again.emit(), true)
 	if _result.get("same", false):
 		Kit.button(low, "Same night again", func() -> void: again_same.emit()).size_flags_vertical = SIZE_SHRINK_CENTER
+	if run.night.day.is_empty() and not _result.get("party", false):
+		var cs: Button = Kit.button(low, "Copy seed", func() -> void: pass)
+		cs.pressed.connect(func() -> void:
+			DisplayServer.clipboard_set("Who Woke the Moon? seed %d, %s, %s" % [run.seed_, run.hero.data["name"], run.level_def["name"]])
+			cs.text = "Copied")
+		cs.size_flags_vertical = SIZE_SHRINK_CENTER
 	if not run.night.day.is_empty() and progress.daily_first.has(run.night.day):
 		copy_button(low, run.night.day)
 	for b: Array in [["Spend Zs", func() -> void:
@@ -1667,6 +2456,41 @@ func _page_results() -> void:
 		Kit.button(low, "Get the full game", SteamLink.store_page).size_flags_vertical = SIZE_SHRINK_CENTER
 	_pop(low, 0.2)
 
+
+
+func _next_panel(h: Node, after: Control, most: int) -> void:
+	var rows: Array = progress.next_goals(most)
+	if rows.size() < most and _result.has("next") and not progress.pinned.begins_with("hero:"):
+		rows.append([_result["next"], -1.0, 0.0, 0.0, ""])
+	if rows.is_empty():
+		return
+	var pn: PanelContainer = Kit.panel(h)
+	h.move_child(pn, after.get_index() + 1)
+	pn.size_flags_vertical = SIZE_SHRINK_CENTER
+	var col: VBoxContainer = Kit.col(pn, 4)
+	col.custom_minimum_size.x = 290
+	Kit.text(col, "Next", 18, Kit.SOFT, Kit.bold)
+	for r: Array in rows:
+		var one: VBoxContainer = Kit.col(col, 0)
+		var top: HBoxContainer = Kit.row(one, 8)
+		var nm: Label = Kit.wrap(top, r[0], 17, Kit.PAPER if float(r[1]) >= 0.0 else Kit.TEAL)
+		nm.size_flags_horizontal = SIZE_EXPAND_FILL
+		if float(r[1]) < 0.0:
+			_pop(one, 0.12)
+			continue
+		if float(r[3]) > 0.0:
+			Kit.text(top, "+%s" % Kit.many(r[3]), 16, Kit.TEAL, Kit.bold)
+		Kit.text(top, "%s / %s" % [Kit.many(r[1]), Kit.many(r[2])], 16, Kit.SOFT)
+		var bar: = ProgressBar.new()
+		bar.show_percentage = false
+		bar.max_value = maxf(1.0, float(r[2]))
+		bar.step = 0.0
+		bar.custom_minimum_size.y = 8
+		bar.add_theme_stylebox_override("background", Kit.box(Color(1, 1, 1, 0.08), Color(0, 0, 0, 0), 0, 3, Vector2.ZERO))
+		bar.add_theme_stylebox_override("fill", Kit.box(Kit.TEAL, Color(0, 0, 0, 0), 0, 3, Vector2.ZERO))
+		one.add_child(bar)
+		_pop(one, 0.12)
+		_show.parallel().tween_property(bar, "value", float(r[1]), 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func copy_button(row: Node, day: String) -> void:

@@ -9,16 +9,16 @@ const WHO: Dictionary = {
 	"baaron": ["stampede", "Counting time", "Jump over every row"],
 	"scarecrow": ["doubles", "Which one is he?", "Beat all the straw men"],
 	"bedthing": ["hunt", "It is under you", "Run from the dust"],
-	"hotbottle": ["scald", "Everything is hot", "Stand in the green light"],
+	"hotbottle": ["scald", "Everything is hot", "Stand in the circle of light"],
 	"oldtock": ["clockface", "Midnight", "Jump over the hands of the clock"],
-	"toadlamp": ["follow", "Lights out", "Stay in the green light"],
+	"toadlamp": ["follow", "Lights out", "Stay in the circle of light"],
 	"jack": ["boxes", "Where is Jack?", "Follow his box, then walk up to it"],
 	"matryoshka": ["sisters", "Her sisters", "Beat all her sisters"],
 	"leftovers": ["mould", "It is growing", "Keep a clean spot to stand on"],
 	"bigkettle": ["boil", "It is about to boil", "Hit it hard, or get far away"],
 	"catcher": ["web", "Caught", "Jump over the threads"],
-	"stork": ["strafe", "Express delivery", "Stay off the red rows"],
-	"oddsock": ["pair", "A pair, after all", "Stay out of the red lanes"],
+	"stork": ["strafe", "Express delivery", "Stay off the marked rows"],
+	"oddsock": ["pair", "A pair, after all", "Stay out of the arrow lanes"],
 	"grandmoth": ["lamps", "Drawn to the light", "Stand by the lit lamp, then run"],
 	"duke": ["whirlpool", "He pulled the plug", "Run against it, and jump the ducks"],
 	"crabtaps": ["halves", "Hot side, cold side", "Change sides, and change again"],
@@ -28,15 +28,15 @@ const WHO: Dictionary = {
 	"yeti": ["avalanche", "Avalanche", "Find the gap"],
 	"claw": ["grab", "One more go", "Keep moving until it gets stuck"],
 	"librarian": ["silence", "Quiet, please", "When she looks up, stand still"],
-	"moon": ["follow", "Eclipse", "Stay in the green light"],
+	"moon": ["follow", "Eclipse", "Stay in the circle of light"],
 	"underbed": ["hunt", "Knock, knock", "Run from the dust"],
 	"nightmare": ["steps", "Every step you take", "Do not touch your own trail"],
-	"popup": ["pages", "The page turns", "Stand in the green light"],
-	"washer": ["spin", "The spin cycle", "Stay in the green light"],
+	"popup": ["pages", "The page turns", "Stand in the circle of light"],
+	"washer": ["spin", "The spin cycle", "Stay in the circle of light"],
 	"gnome": ["weeds", "Something is growing", "Step on the mushrooms before they burst"],
 	"exam": ["questions", "Pop quiz", "Stand on the right answer"],
 	"goldie": ["feeding", "Feeding time", "Get the stars before she does"],
-	"queen": ["check", "Check!", "Stand between the red lines"],
+	"queen": ["check", "Check!", "Stand between the marked lines"],
 	"cow": ["milk", "The milk is coming", "Bounce on a pail when it floods"],
 }
 const WIDE: float = 21.0
@@ -156,6 +156,7 @@ func finish(stars: float = 4.0) -> void:
 	if stars > 0.0:
 		b.state = "dizzy"
 		b.t = stars * Boss.PACE
+		b.run.punch(70)
 		horde.foe_weak(b.id, 1.2)
 	else:
 		b._breather(1.0)
@@ -165,7 +166,7 @@ func rest(dt: float, d: Vector3) -> void:
 	if _was != "dizzy":
 		_clear()
 		_was = "dizzy"
-		run.say("%s is dizzy! Hit it now" % b.f()["name"])
+		run.say("%s is dizzy! Hit it now" % Db.FOES[b.kind]["name"])
 		Sfx.play_at("disco", b.at, 0.8, 0.0)
 	horde.foe_shield(b.id, false)
 	b._go(Vector3.ZERO, d.rotated(Vector3.UP, sin(b.spin * 7.0) * 0.5), 1)
@@ -315,6 +316,7 @@ func _friends(type: int, count: int, r: float, tough: float, size: float, speed:
 	for k: int in count:
 		var p: Vector3 = _round(TAU * k / count + 0.4, r)
 		var id: int = horde.spawn(type, p, run.foe_hp() * tough, run.foe_dmg(), speed, size, 5, false)
+		run._spawned(id, type)
 		if id >= 0:
 			_ids.append(id)
 			horde.burst(p, 0, 8, 6.0, Color(1, 0.95, 0.9, 0.85), 0.9, 0.5)
@@ -391,7 +393,7 @@ func _hunt(dt: float, _to: Vector3, d: Vector3) -> void:
 		return
 	horde.foe_sink(b.id, lerpf(9.0, 0.0, smoothstep(0.8, 0.86, x)) if x < 0.95 else lerpf(0.0, 9.0, (x - 0.95) * 20.0))
 	if _host():
-		if x < 0.36:
+		if x < 0.16:
 			var to: Vector3 = b.soon(0.6) - b.at
 			b._go(Vector3(to.x, 0, to.z).limit_length(1.0) * minf(30.0, to.length() * 5.0), d)
 			b.n = 0
@@ -399,7 +401,7 @@ func _hunt(dt: float, _to: Vector3, d: Vector3) -> void:
 			b._go(Vector3.ZERO, d, 2 if x > 0.8 else 1)
 			if b.n == 0:
 				b.n = 1
-				horde.zone(b.at, 4.8 + done * 0.6, one * 0.46, 0.0, b.dmg(1.0), 3)
+				run.zone(b.at, 4.8 + done * 0.6, one * 0.66, 0.0, b.dmg(1.0), 3)
 	if x < 0.8 and _beat("dust", 0.05, dt):
 		horde.burst(b.at + Vector3(0, 0.3, 0), 0, 2, 3.0, Color(0.55, 0.42, 0.75, 0.8), 1.1, 0.5)
 	if x > 0.8 and _beat("up%d" % k, 99.0, dt):
@@ -422,8 +424,8 @@ func _scald(dt: float, _to: Vector3, d: Vector3) -> void:
 			spots.append(_round(_rng.randf() * TAU, _rng.randf_range(5.0, 14.0)))
 		_bag.append(spots)
 		for p: Vector3 in spots:
-			horde.zone(p, 3.6, one - 0.1, 0.0, 0.0, 4)
-		horde.zone(mid, WIDE, one - 0.1, 0.5, 0.0, 1)
+			run.zone(p, 3.6, one - 0.1, 0.0, 0.0, 4)
+		run.zone(mid, WIDE, one - 0.1, 0.5, 0.0, 1)
 		Sfx.play_at("steam", mid, 0.8, 2.0)
 	for p: Vector3 in _bag[k]:
 		_go_to(p, 3.6, "Safe")
@@ -466,7 +468,7 @@ func _follow(dt: float, _to: Vector3, d: Vector3) -> void:
 	if age < 12.0:
 		_go_to(p, r, "Stay in here")
 		if _beat("light", 0.08, dt):
-			horde.zone(p, r, 0.14, 0.0, 0.0, 4)
+			run.zone(p, r, 0.14, 0.0, 0.0, 4)
 	var m: MeshInstance3D = _prop(0, "lampshroom" if b.kind != 15 else "rollmoon", 1.5)
 	m.position = p + Vector3(0, 0.25 * absf(sin(age * 6.0)) + (3.5 if b.kind == 15 else 0.0), 0)
 	m.rotation.y = a + PI * 0.5
@@ -528,7 +530,7 @@ func _boxes(dt: float, _to: Vector3, d: Vector3) -> void:
 				finish(5.5)
 				return
 			b.ring_of(14, 4, 9.0, p + Vector3(0, 1, 0))
-			b.mark(p, 4.0, 0.55, 0.0, b.dmg(0.7), 0)
+			b.mark(p, 4.0, 1.0, 0.0, b.dmg(0.7), 0)
 	if age > 1.8 + swaps * one + 10.0:
 		finish(1.5)
 
@@ -562,7 +564,7 @@ func _boil(dt: float, _to: Vector3, d: Vector3) -> void:
 	const SECS: float = 8.5
 	b._go(Vector3.ZERO, d, 1)
 	if age < dt * 1.5:
-		horde.zone(b.at, WIDE, SECS, 0.4, 0.0, 1)
+		run.zone(b.at, WIDE, SECS, 0.4, 0.0, 1)
 	if _beat("whistle", 0.55, dt):
 		Sfx.play_at("steam", b.at, 0.8 + age * 0.13, 0.0)
 		run.shake(age * 0.03)
@@ -724,7 +726,7 @@ func _halves(dt: float, _to: Vector3, d: Vector3) -> void:
 		var a: float = float(b.n / 2) * 0.8 + (PI if b.n % 2 == 0 else 0.0)
 		for k: int in 13:
 			var c: Vector2 = [Vector2(0, 4.2), Vector2(7, 4.2), Vector2(-7, 4.2), Vector2(14, 4.2), Vector2(-14, 4.2), Vector2(0, 11), Vector2(7, 11), Vector2(-7, 11), Vector2(13.5, 11), Vector2(-13.5, 11), Vector2(0, 17.5), Vector2(6.5, 17), Vector2(-6.5, 17)][k]
-			horde.zone(_down(mid + Vector3(c.x, 0, c.y).rotated(Vector3.UP, a)), 4.1, one * 0.86, 0.0, b.dmg(0.8), 1 + b.n % 2)
+			run.zone(_down(mid + Vector3(c.x, 0, c.y).rotated(Vector3.UP, a)), 4.1, one * 0.86, 0.0, b.dmg(0.8), 1 + b.n % 2)
 		Sfx.play_at("steam" if b.n % 2 == 0 else "splash", mid, 0.9, 0.0)
 	if age > one * (6 + done) + 1.0:
 		finish()
@@ -753,7 +755,7 @@ func _laps(dt: float, _to: Vector3, _d: Vector3) -> void:
 	if age > 1.0:
 		_bite(b.at, 2.4, 0.9, 3.2)
 	if _beat("track", 0.16, dt, 1.1):
-		b.mark(b.at, 1.7, 0.35, 1.5, b.dmg(0.4), 1)
+		b.mark(b.at, 1.7, 0.65, 1.5, b.dmg(0.4), 1)
 		horde.burst(b.at, 0, 2, 4.0, Color(1, 0.95, 0.85, 0.8), 1.0, 0.5)
 	if _beat("ring", 0.8, dt):
 		run.fx.ring(mid, maxf(3.0, r) * 1.05, Color("ffd8a0"), 0.7)
@@ -832,7 +834,7 @@ func _grab(dt: float, _to: Vector3, d: Vector3) -> void:
 	var x: float = fmod(age, one) / one
 	horde.foe_sink(b.id, -11.0 * (smoothstep(0.0, 0.25, x) if x < 0.78 else 1.0 - smoothstep(0.78, 0.84, x)))
 	if _host():
-		if x < 0.42:
+		if x < 0.14:
 			var to: Vector3 = b.soon(0.45) - b.at
 			b._go(Vector3(to.x, 0, to.z) * 7.0, d)
 			b.n = 0
@@ -840,7 +842,7 @@ func _grab(dt: float, _to: Vector3, d: Vector3) -> void:
 			b._go(Vector3.ZERO, d, 1)
 			if b.n == 0:
 				b.n = 1
-				b.mark(b.at, 4.2, one * 0.4, 0.0, b.dmg(1.05), 0)
+				b.mark(b.at, 4.2, one * 0.68, 0.0, b.dmg(1.05), 0)
 	if x > 0.83 and _beat("thump%d" % k, 99.0, dt):
 		run.shake(0.6)
 		Sfx.play_at("slam", b.at, 0.9, 3.0)
@@ -867,6 +869,7 @@ func _silence(dt: float, _to: Vector3, d: Vector3) -> void:
 		b.mark(b.soon(0.7), 2.5, 1.0, 0.0, b.dmg(0.65), 3)
 	if x > READ and _beat("shh%d" % k, 99.0, dt):
 		run.shouted.emit("Shhhh!", "Stand still")
+		run.stare(b.at, HUSH, LOOK)
 		Sfx.play("steam", 1.8, -2.0)
 	if x > READ + HUSH:
 		var h: Hero = run.hero
@@ -956,7 +959,7 @@ func _pages(dt: float, _to: Vector3, d: Vector3) -> void:
 			holes.append(_round(a + PI * 0.25 + TAU * i / 4.0 + _rng.randf_range(-0.4, 0.4), _rng.randf_range(5.0, 14.0)))
 		_bag.append(holes)
 		for p: Vector3 in holes:
-			horde.zone(p, 3.7, one - 0.35, 0.0, 0.0, 4)
+			run.zone(p, 3.7, one - 0.35, 0.0, 0.0, 4)
 			run.fx.ring(p, 4.2, Color("a8ffb0"), one * 0.6)
 		Sfx.play_at("whoosh", mid, 0.5, 4.0)
 	for p: Vector3 in _bag[k]:
@@ -1018,13 +1021,13 @@ func _spin(dt: float, _to: Vector3, d: Vector3) -> void:
 		_go_to(p, 4.2, "Safe")
 		dry = dry or me.distance_to(Vector2(p.x, p.z)) < 4.4
 		if _beat("patch%d" % k, 0.1, dt):
-			horde.zone(p, 4.2, 0.16, 0.0, 0.0, 4)
+			run.zone(p, 4.2, 0.16, 0.0, 0.0, 4)
 		var m: MeshInstance3D = _prop(k, "dustpile", 0.75)
 		m.position = p
 		m.rotation.y = float(_bag[0]) * 2.0
 		(m.material_override as ShaderMaterial).set_shader_parameter("tint", [Color(1.6, 0.9, 1.1), Color(0.8, 1.4, 1.6), Color(1.6, 1.4, 0.7)][k])
 	if _beat("boil", 1.2, dt, 0.9) and age < secs - 1.2:
-		horde.zone(mid, WIDE, 1.15, 0.5, 0.0, 2)
+		run.zone(mid, WIDE, 1.15, 0.5, 0.0, 2)
 	if _beat("scald", 1.2, dt, 2.05) and age < secs:
 		Sfx.play_at("steam", mid, 1.2, 2.0)
 		for i: int in 14:
@@ -1070,7 +1073,7 @@ func _weeds(dt: float, _to: Vector3, d: Vector3) -> void:
 		if not w[1]:
 			continue
 		if x >= 0.72 and _beat("ripe%d_%d" % [k, i], 99.0, dt):
-			horde.zone(w[0], 6.2, (1.0 - x) * (one - 0.6), 0.0, 0.0, 1)
+			run.zone(w[0], 6.2, (1.0 - x) * (one - 0.6), 0.0, 0.0, 1)
 		elif x >= 1.0:
 			w[1] = false
 			run.shake(0.5)
@@ -1114,9 +1117,9 @@ func _questions(dt: float, _to: Vector3, d: Vector3) -> void:
 		var p: Vector3 = _round(PI * 0.5 * i + PI * 0.25, 11.5)
 		var back: float = clampf(0.5 + (seen_from.distance_to(p) - seen_from.distance_to(mid)) / 20.0, 0.0, 1.0)
 		l.position = p + Vector3(0, lerpf(1.0, 4.0, back) + 0.15 * sin(age * 3.0 + i), 0)
-		l.text = q[1][i]
+		l.text = "> %s <" % q[1][i] if t >= red and i == int(q[2]) else q[1][i]
 		l.pixel_size = 0.018 * clampf(seen_from.distance_to(l.position) / 22.0, 0.4, 1.25)
-		l.modulate = Color("fff6dc") if t < red else Color("9affa8") if i == int(q[2]) else Color("ff6a7a")
+		l.modulate = Color("fff6dc") if t < red else Options.safe_ui() if i == int(q[2]) else Color("ff6a7a", 0.35)
 		l.visible = age > 1.0 and t < one - 0.35
 	if t >= red and t < red + 1.2:
 		_go_to(_round(PI * 0.5 * int(q[2]) + PI * 0.25, 11.5), 6.0, "Stand here")
@@ -1124,10 +1127,10 @@ func _questions(dt: float, _to: Vector3, d: Vector3) -> void:
 		for i: int in 4:
 			var a: float = PI * 0.5 * i + PI * 0.25
 			if i == int(q[2]):
-				horde.zone(_round(a, 11.5), 6.0, 1.2, 0.0, 0.0, 4)
+				run.zone(_round(a, 11.5), 6.0, 1.2, 0.0, 0.0, 4)
 			else:
-				horde.zone(_round(a, 11.5), 7.4, 1.2, 0.0, 0.0, 1)
-		horde.zone(mid, 4.4, 1.2, 0.0, 0.0, 1)
+				run.zone(_round(a, 11.5), 7.4, 1.2, 0.0, 0.0, 1)
+		run.zone(mid, 4.4, 1.2, 0.0, 0.0, 1)
 	if t >= red + 1.2 and _beat("ink%d" % k, 99.0, dt):
 		run.shake(0.6)
 		Sfx.play_at("slam", mid, 0.8, 4.0)
@@ -1200,7 +1203,7 @@ func _feeding(dt: float, _to: Vector3, d: Vector3) -> void:
 		if not w[1] or t < 0.0:
 			continue
 		if _beat("crumb%d_%d" % [k, i], 0.5, dt):
-			horde.zone(w[0], 1.9, 0.6, 0.0, 0.0, 4)
+			run.zone(w[0], 1.9, 0.6, 0.0, 0.0, 4)
 		if fall < 0.96:
 			continue
 		_go_to(w[0], 1.6, "Get it first", false)
@@ -1229,7 +1232,7 @@ func _feeding(dt: float, _to: Vector3, d: Vector3) -> void:
 		if _host():
 			for i: int in 14:
 				var a: float = TAU * i / 14.0
-				horde.bolt(b.at + Vector3(0, 1.1, 0), Vector3(sin(a), 0, cos(a)) * 11.0, b.dmg(0.7), 0, 0.62, 2.4, 0.0, 0.0, 0.0)
+				run.bolt(b.at + Vector3(0, 1.1, 0), Vector3(sin(a), 0, cos(a)) * 11.0, b.dmg(0.7), 0, 0.62, 2.4, 0.0, 0.0, 0.0)
 			run.shot_by_boss(2.4)
 
 
@@ -1293,7 +1296,7 @@ func _milk(dt: float, _to: Vector3, d: Vector3) -> void:
 		m.rotation = Vector3(PI, i * 1.3, 0)
 		_go_to(p, 2.0, "Bounce")
 		if _beat("pail%d" % i, 0.4, dt):
-			horde.zone(p, 2.3, 0.5, 0.0, 0.0, 4)
+			run.zone(p, 2.3, 0.5, 0.0, 0.0, 4)
 		var h: Hero = run.hero
 		if h.alive and Vector2(h.pos.x - p.x, h.pos.z - p.z).length() < 2.4 and h.pos.y < p.y + 3.2 and h.vel.y < 6.0 and _beats.get("up", 0.0) <= age:
 			_beats["up"] = age + 0.5
@@ -1306,7 +1309,7 @@ func _milk(dt: float, _to: Vector3, d: Vector3) -> void:
 		return
 	var flood: float = one - 0.55
 	if _beat("warn%d" % k, 99.0, dt):
-		horde.zone(mid, WIDE, flood, 0.6, 0.0, 1)
+		run.zone(mid, WIDE, flood, 0.6, 0.0, 1)
 		Sfx.play_at("warn", mid, 0.8, 0.0)
 	if t > flood and t < flood + 0.42:
 		if _beat("wave", 0.05, dt):

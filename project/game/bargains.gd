@@ -3,6 +3,10 @@ extends RefCounted
 
 
 const OWN: int = 41
+const DEAL_BASE: float = 0.22
+const DEAL_CLEAN: float = 0.20
+const DEAL_FAST: float = 0.07
+const DEAL_ALONE: float = 0.05
 const DARK: = Vector2(7.0, 46.0)
 
 var run: Run
@@ -54,25 +58,25 @@ var lit_up: int = 0
 
 
 
-func chance(clean: bool) -> float:
-	return 0.08 + 0.06 * float(clean) + 0.03 * clampi(alone, -2, 4)
+func chance(clean: bool, fast: bool = false) -> float:
+	return DEAL_BASE + DEAL_CLEAN * float(clean) + DEAL_FAST * float(fast) + DEAL_ALONE * clampi(alone, -1, 4)
 
 
 
 func odds_now() -> Array[float]:
 	if Edition.demo() or run.here().has("end"):
 		return [0.0, 0.0]
-	var c: float = chance(run.boss != null and not run.hurt_in_boss)
+	var c: float = chance(run.boss != null and not run.hurt_in_boss, run.boss != null and run.boss_time <= run.fast_goal())
 	var l: float = 0.0 if run.night.sum("dark") > 0.0 else light()
 	return [c * (1.0 - l), c * l]
 
 
 
 func visitor(clean: bool) -> String:
-	if run.rng.randf() >= chance(clean):
+	if run.rng.randf() >= chance(clean, run.was_fast()):
 		alone += 1
 		return ""
-	alone = -2
+	alone = -1
 	return "angel" if run.rng.randf() < light() else "deal"
 
 
@@ -122,7 +126,7 @@ func recount(s: Dictionary) -> void:
 
 func arrived() -> void:
 	lit = maxi(1, run.much("nightlight"))
-	if has("bookmark") and run.trail.size() > 0:
+	if has("bookmark") and run.trail.size() > 0 and not run.resuming:
 		run.skips += 2 * run.much("bookmark")
 	dark()
 

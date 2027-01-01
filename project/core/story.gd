@@ -4,10 +4,10 @@ extends RefCounted
 
 
 const INTRO: Array[Array] = [
-	[[], "Every night, once the last light is out, the Moon falls asleep. And while it sleeps, it dreams for everybody."],
-	[["sheep", "ghost", "teddy", "baaron"], "The good dreams go down to the pillows. The bad ones stay up there, where they can not hurt anyone."],
+	[[], "Every night, once the last light is out, the Moon falls asleep. And while she sleeps, she dreams for everybody."],
+	[["sheep", "ghost", "teddy", "baaron"], "The good dreams go down to the pillows. The bad ones stay up there, where they cannot hurt anyone."],
 	[["gong", "moon"], "Last night, somebody rang the gong."],
-	[["goose", "knight"], "Now the Moon is waking up, and thousands of its bad dreams have come down to us. Somebody has to put it back to sleep. You are awake anyway. Every bad place has a little gong of its own: ring it, and its boss comes out."],
+	[["goose", "knight"], "Now the Moon is waking up, and thousands of her bad dreams have come down to us. Somebody has to put her back to sleep. You are awake anyway. Every bad place has a little gong of its own: ring it, and its boss comes out."],
 ]
 
 
@@ -30,6 +30,17 @@ const GOODNIGHT: Dictionary = {
 	"goose": "Honk all you like. I am the moon.",
 	"ben": "Careful. You crack so easily.",
 	"wick": "Lights out, little candle.",
+	"knight": "Take the bucket off. You will sleep better.",
+	"frog": "Croak if you must. Quietly.",
+	"nan": "At your age you should be in bed. Oh. You were.",
+	"raccoon": "Put the fireworks back where you found them.",
+	"fish": "Back in your bowl, Captain.",
+	"mole": "Dig yourself a nice warm bed.",
+	"octo": "Eight arms, and not one of them tucked in.",
+	"bill": "Back in your clock, cowboy. It is nearly the hour.",
+	"bruno": "Still standing? Lie down. That is an order.",
+	"toot": "Last stop. Everybody off.",
+	"shep": "Count your own sheep tonight.",
 	"": "Same time tomorrow?"}
 
 
@@ -51,8 +62,8 @@ const PAGES: Dictionary = {
 	"funfair": ["The lost children's desk", "A lost child waited here until twenty past three. Nobody came. So they walked towards the biggest light they could see: the moon."],
 	"far": ["Marks in the moon dust", "It happened here. There is a ring in the dust where somebody put down a glass. Next to it hangs the string of the gong. In the dark, it feels just like the string of a lamp."],
 	"cloud": ["A letter from the good dreams", "\"We are not angry. It was our night off, that is all. We are sorry that the bad dreams had to do our work.\""],
-	"drawer": ["Pinned to an odd sock", "All lost things end up in this drawer. There is a pair of small slippers in here too. Whoever lost them must have cold feet by now."],
-	"globe": ["Under the snow globe", "Hold it still and look inside. There is a little house with a light on, and somebody at the table with a glass of water. They can not sleep either."],
+	"drawer": ["Pinned to an odd sock", "All lost things end up in this drawer. There is one small slipper in here too. Whoever lost it must have a cold foot by now."],
+	"globe": ["Under the snow globe", "Hold it still and look inside. There is a little house with a light on, and somebody at the table with a glass of water. They cannot sleep either."],
 	"library": ["A book with a missing page", "The Librarian knows how the story ends, but somebody has torn out the last page. \"Look under the bed,\" she says."],
 	"garden": ["Gnorman's diary", "\"Three o'clock. Nothing to report. Ten past three: small feet in the wet grass, coming from the house. They stopped to look at the snails. I did not move. I am very good at not moving.\""],
 	"laundry": ["Found in a pocket", "A wet drawing, washed at forty degrees. You can still see a bed, a very big moon and somebody small holding a string. Under it: \"ME\"."],
@@ -62,7 +73,7 @@ const PAGES: Dictionary = {
 	"over": ["Carved into the fence", "\"From up here I saw a little light go on, and feet on the stairs, and a glass being filled. I mooed, to say hello. That may have been a mistake.\""],
 	"day": ["The morning paper", "MOON WAKES UP IN THE MIDDLE OF THE NIGHT! And on the last page, very small: \"Found: one glass, half full. Did you leave it behind?\""],
 	"under": ["Written with one long finger", "\"I knock every night, and nobody ever knocks back. I never wanted to scare you. I saw who woke the moon, and I wanted to tell you.\""],
-	"last": ["The last page", "It was you.\n\nYou woke up thirsty and went to get a glass of water. On the way back you got lost. You pulled a string to turn on the light, but it was the string of the gong.\n\nThe thing under your bed saw it all, and never told anybody. That is what friends do. It has your slippers."],
+	"last": ["The last page", "It was you.\n\nYou woke up thirsty and went to get a glass of water. On the way back you got lost. You pulled a string to turn on the light, but it was the string of the gong.\n\nThe thing under your bed saw it all, and never told anybody. That is what friends do. It has your other slipper."],
 }
 
 
@@ -72,7 +83,7 @@ const SAYS: Dictionary = {
 	"baaron": ["Do you know how long it takes to grow this?", "Fine. I was only... counting...", "Forty thousand and one. Forty thousand and you."],
 	"scarecrow": ["Mind the coat! Somebody lives in it.", "Small feet. I saw small feet. Caw.", "The crows remember you."],
 	"nightmare": ["You are not even screaming. Rude.", "I did not wake anybody. I was late, for once.", "Same dream again?"],
-	"bedthing": ["You never looked. Not once.", "They left their slippers. I kept them safe.", "You looked under the bed after all."],
+	"bedthing": ["You never looked. Not once.", "They left a slipper. I kept it safe.", "You looked under the bed after all."],
 	"hotbottle": ["Careful. I am all that keeps you warm.", "The bed was still warm when I got there...", "Refilled, and cross."],
 	"oldtock": ["Tick. That was a good spring!", "Ten past three. That is when it rang.", "You are late again."],
 	"toadlamp": ["Not the little lamps!", "They said thank you. Nobody ever says that...", "I kept a light on for you. This one."],
@@ -89,7 +100,7 @@ const SAYS: Dictionary = {
 	"claw": ["So close! Try again!", "They had no coins. I let them win one anyway.", "Insert yourself to continue."],
 	"stork": ["You will have to sign for that.", "Wrong address. It was the right child, though.", "Second delivery attempt."],
 	"catcher": ["That one was somebody's favourite.", "I caught a dream about a glass of water.", "You left a dream here last time."],
-	"oddsock": ["There were two of us, once.", "There are slippers in the drawer. A pair! Imagine.", "Have you found the other one?"],
+	"oddsock": ["There were two of us, once.", "There is one small slipper in the drawer. It lost its other half too.", "Have you found the other one?"],
 	"grandmoth": ["You taste of wool.", "A light went on. I had to look. I always have to look.", "I saved you a sleeve."],
 	"nutcracker": ["Stand up straight when you hit me.", "I was told to guard the door. Nobody told me from whom.", "At ease. No, not you."],
 	"yeti": ["I had JUST dropped off.", "Somebody waved at me through the glass. Small hand.", "Close the door. It is cold."],

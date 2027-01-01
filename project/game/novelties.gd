@@ -21,6 +21,10 @@ var _top: float = 0.0
 var _past: Array = []
 var _crane: MeshInstance3D
 var _grab: Array = []
+var _tea: float = 0.0
+var _brew: float = 0.0
+var _was_sliding: bool = false
+const FEATHER: float = 0.66
 
 
 func setup(r: Run) -> void:
@@ -92,6 +96,9 @@ func leveled() -> void:
 func step(dt: float) -> void:
 	_clock += dt
 	var h: Hero = run.hero
+	run._angry = maxf(0.0, run._angry - dt)
+	_tea -= dt
+	_brew -= dt
 	if not h.alive:
 		return
 	_t["eggcup"] = float(_t.get("eggcup", 0.0)) - dt
@@ -101,7 +108,20 @@ func step(dt: float) -> void:
 		horde.area(h.pos, r, (16.0 + 3.0 * mini(h.hops, 12)) * n("jumprope") * run.item_power(), OWN, 6.0)
 		run.fx.ring(h.pos, r, Color("ff8fb0"), 0.22)
 		Sfx.busy("whoosh", 1.7, -10.0)
+		run.arms.hop_punch()
 	_hops = h.hops
+	if h.sliding and not _was_sliding:
+		run.arms.side_bananas()
+	_was_sliding = h.sliding
+	if run.items.has("featherweight"):
+		h.gravity *= FEATHER
+	if run.pairs.has("elevenses") and _still > 1.0 and _tea <= 0.0:
+		_tea = 11.0
+		_brew = 5.0
+		h.heal(run.stat["hp"] * 0.06)
+		run.fx.ring(h.pos, 3.2, Arsenal.soft(Color("ffd86a")), 0.45)
+		Sfx.play("gulp", 1.15, -6.0)
+		run.did("elevenses")
 	if _due("magnifier", dt, 0.35) and run.quirk.aim_id >= 0:
 		var id: int = run.quirk.aim_id
 		horde.strike(id, 11.0 * n("magnifier") * run.item_power(), OWN, 0.0)
@@ -379,9 +399,10 @@ func gather() -> void:
 	_grab = []
 	_low = run.hero.pos.y
 	_high = 0.0
-	if run.items.has("envelope") and run.trail.size() > 0 and run.coins >= 4.0:
+	if run.items.has("envelope") and run.trail.size() > 0 and run.coins >= 4.0 and not run.resuming:
 		var pay: float = minf(run.coins * 0.25 * n("envelope"), run.chest_price() * 3.0)
 		run.coins += pay
 		run.say("Under the pillow: %d coins" % int(pay))
 	free_left = run.much("coupon")
 	_hops = 0
+	_was_sliding = false

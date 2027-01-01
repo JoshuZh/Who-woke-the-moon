@@ -42,11 +42,11 @@ func _late() -> int:
 
 
 func _beam(p: Vector3, secs: float, r: float = 2.1, stay: float = 0.3) -> void:
-	b.horde.zone(p, r * lerpf(1.0, b.wide(), 0.7), secs * Boss.WARN, stay, b.dmg(0.7), mark + SKY)
+	b.run.zone(p, r * lerpf(1.0, b.wide(), 0.7), secs * Boss.WARN, stay, b.dmg(0.7), mark + SKY)
 
 
 func _ball(p: Vector3, secs: float, r: float = 2.4) -> void:
-	b.horde.zone(p, r * b.wide(), secs * Boss.WARN, 0.0, b.dmg(0.65), mark + AIR)
+	b.run.zone(p, r * b.wide(), secs * Boss.WARN, 0.0, b.dmg(0.65), mark + AIR)
 
 
 func _low(p: Vector3, secs: float, r: float) -> void:
@@ -154,7 +154,7 @@ func _sky_walk(_dt: float, _to: Vector3, d: Vector3) -> void:
 	var turn: float = b.run.rng.randf() * TAU
 	for k: int in many:
 		var from: = Vector3(sin(turn + TAU * k / many), 0, cos(turn + TAU * k / many))
-		b.horde.sweep(mid + from * 9.0, - from.rotated(Vector3.UP, 0.18) * (7.0 + b.phase), 1.8, 1.05 * Boss.WARN, 2.5, b.dmg(0.65), mark)
+		b.run.sweep_zone(mid + from * 9.0, - from.rotated(Vector3.UP, 0.18) * (7.0 + b.phase), 1.8, 1.05 * Boss.WARN, 2.5, b.dmg(0.65), mark)
 	Sfx.play_at("shrine", mid, 0.8, 1.0)
 
 
@@ -194,7 +194,7 @@ func _sky_net(_dt: float, _to: Vector3, d: Vector3) -> void:
 	for k: int in 10:
 		if posmod(k - out, 10) > 1:
 			var from: = Vector3(sin(TAU * k / 10.0), 0, cos(TAU * k / 10.0))
-			b.horde.sweep(mid + from * 9.5, - from * 2.6, 1.5, 1.0 * Boss.WARN, 1.5, b.dmg(0.6), mark)
+			b.run.sweep_zone(mid + from * 9.5, - from * 2.6, 1.5, 1.0 * Boss.WARN, 1.5, b.dmg(0.6), mark)
 	_beam(mid, 2.1, 4.0, 0.3)
 	Sfx.play_at("warn", mid, 0.9, 0.0)
 
@@ -212,7 +212,8 @@ func _sky_hail(_dt: float, _to: Vector3, d: Vector3) -> void:
 	var fall: float = 1.1 * Boss.WARN
 	b.horde.bolt(p + Vector3(0, 24.0, 0), Vector3(0, - (24.0 - 0.5 * 14.0 * fall * fall) / fall, 0), b.dmg(0.55), bolt, 0.62, fall + 0.6, 14.0, 0.0, 0.0)
 	b.run.shot_by_boss(fall + 0.6)
-	b.horde.zone(p, 1.3, fall, 0.0, 0.0, mark)
+	b.run.zone(p, 1.3, fall, 0.0, 0.0, mark)
+	b.run.threats[-1]["counts"] = true
 	if b.n % 7 == 0:
 		_ball(_on(b.soon(0.9), TOP + 0.3), 0.9)
 	if b.n >= 26 + b.phase * 8 + _late() * 5:

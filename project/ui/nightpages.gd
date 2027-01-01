@@ -101,12 +101,34 @@ func _choice(list: Node, c: Array, go: Callable) -> void:
 
 
 
+var tab: int = 0
+var pick: int = 0
+
+
+func _tabs(v: Node) -> void:
+	var row: HBoxContainer = Kit.row(v, 8)
+	for k: int in 2:
+		var b: Button = Kit.button(row, ["Today", "Strange nights"][k], func() -> void:
+			tab = k
+			m.open("dream"))
+		b.add_theme_font_size_override("font_size", 18)
+		if k == tab:
+			b.add_theme_stylebox_override("normal", Kit.box(Color(EDGE, 0.35), EDGE, 2, 0, Vector2(14, 6)))
+	m.tab_keys(row, func(by: int) -> void:
+		tab = posmod(tab + by, 2)
+		m.open("dream"))
+
+
 func dream() -> void:
+	if tab == 1:
+		_strange_page()
+		return
 	var day: String = Nights.today()
 	var d: Dictionary = Nights.daily(day)
 	var who: Dictionary = Db.hero(d["hero"])
 	var v: VBoxContainer = m._frame()
 	m._head(v, "The Dream of the Day")
+	_tabs(v)
 	var p: PanelContainer = Kit.panel(v, EDGE, Vector2(22, 16))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	p.custom_minimum_size.x = 620
@@ -121,7 +143,7 @@ func dream() -> void:
 	for t: String in d["twists"]:
 		var w: Dictionary = Nights.TWISTS[Db.at(Nights.TWISTS, t)]
 		m._fact(c, w["pic"], w["name"], w["what"])
-	Kit.text(c, "Nothing you bought with Zs counts here, and every item and place is open", 16, Kit.SOFT)
+	Kit.wrap(c, "Nothing you bought with Zs counts here, and every place is open. Feats count for your dares; places you beat here stay a dream.", 16, Kit.SOFT)
 	var mine: HBoxContainer = Kit.row(c, 10)
 	var best: int = int(m.progress.daily.get(day, 0))
 	Kit.text(mine, "Your best today: %s" % (Kit.many(best) if best > 0 else "not dreamt yet, and worth %d Zs extra" % Nights.DAILY_ZS), 20, Kit.GOLD if best > 0 else Kit.TEAL, Kit.bold)
@@ -137,7 +159,11 @@ func dream() -> void:
 		_mid(Kit.text(cell, "Today" if k == 6 else str(int(one.right(2))), 14, Kit.SOFT))
 	var row: int = Nights.dreamt_of_7(m.progress.daily, day)
 	if row > 0:
-		Kit.text(week, "Dreamt %d of the last 7 nights" % row, 20, Kit.GOLD).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var run_: int = Nights.streak(m.progress.daily, day)
+		var says: VBoxContainer = Kit.col(week, 0)
+		says.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		Kit.text(says, "Dreamt %d of the last 7 nights" % row, 20, Kit.GOLD)
+		Kit.text(says, "%d dreams in all%s" % [m.progress.dreams, "  \u00B7  %d nights in a row" % run_ if run_ >= 2 else ""], 16, Kit.SOFT)
 	Kit.text(c, Nights.tomorrow(day), 17, Kit.SOFT)
 	Kit.push(v)
 	var low: HBoxContainer = Kit.row(v, 14)
@@ -145,4 +171,71 @@ func dream() -> void:
 	m._first = Kit.button(low, "Dream it", func() -> void: m.daily.emit(day), true)
 	if m.progress.daily_first.has(day):
 		m.copy_button(low, day)
+	m._look = who["id"]
 	m.show_hero.emit(who["id"])
+
+
+
+func _strange_page() -> void:
+	var v: VBoxContainer = m._frame()
+	m._head(v, "Strange nights")
+	_tabs(v)
+	var g: = GridContainer.new()
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 10)
+	v.add_child(g)
+	pick = clampi(pick, 0, Nights.STRANGE.size() - 1)
+	for i: int in Nights.STRANGE.size():
+		var d: Dictionary = Nights.STRANGE[i]
+		var done: bool = m.progress.strange.has(d["id"])
+		var b: Button = Kit.button(g, "", func() -> void:
+			pick = i
+			m.show_hero.emit(Nights.STRANGE[i]["hero"])
+			m.open("dream"))
+		b.custom_minimum_size = Vector2(270, 70)
+		var r: HBoxContainer = Kit.row(b, 8)
+		r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Kit.icon(r, d["hero"], 50)
+		var c: VBoxContainer = Kit.col(r, -2)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Kit.wrap(c, d["name"], 17, Kit.GOLD if done else Kit.PAPER).custom_minimum_size.x = 190
+		Kit.text(c, "Done" if done else "Place %d" % d["goal"], 14, Kit.GOLD if done else Kit.SOFT)
+		if i == pick:
+			b.add_theme_stylebox_override("normal", Kit.box(Color(EDGE, 0.3), EDGE, 3, 0, Vector2(8, 6)))
+			m._first = b
+	var d: Dictionary = Nights.STRANGE[pick]
+	var p: PanelContainer = Kit.panel(v, EDGE, Vector2(18, 12))
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	p.custom_minimum_size.x = 820
+	var col: VBoxContainer = Kit.col(p, 6)
+	Kit.shout(col, d["name"], 32, EDGE)
+	Kit.wrap(col, d["line"], 18)
+	var who: Dictionary = Db.hero(d["hero"])
+	var w: Dictionary = Nights.wish(d["wish"])
+	var facts: HBoxContainer = Kit.row(col, 18)
+	var left: VBoxContainer = Kit.col(facts, 4)
+	var right: VBoxContainer = Kit.col(facts, 4)
+	for side: VBoxContainer in [left, right]:
+		side.custom_minimum_size.x = 380
+		side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m._fact(left, who["id"], who["name"], "Tonight you are %s" % who["name"])
+	m._fact(left, w["pic"], "Your wish: " + str(w["name"]), w["what"] + (". The catch: " + str(w["catch"]) if w.has("catch") else ""))
+	for t: String in d["twists"]:
+		var tw: Dictionary = Nights.TWISTS[Db.at(Nights.TWISTS, t)]
+		m._fact(right, tw["pic"], tw["name"], tw["what"])
+	Kit.text(col, "Beat the boss of place %d. %s" % [d["goal"], "Done already" if m.progress.strange.has(d["id"]) else "+%d Zs the first time" % Nights.STRANGE_ZS], 18, Kit.TEAL, Kit.bold)
+	Kit.wrap(col, "Restless, on your own. The first win also gives that hero the Moonlight night-light. You can play a hero you have not woken yet.", 15, Kit.SOFT)
+	Kit.push(v)
+	var low: HBoxContainer = Kit.row(v, 14)
+	Kit.button(low, "Back", m.go_back).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var go: Button = Kit.button(low, "Dream it", func() -> void:
+		var main_: Node = m.get_tree().get_first_node_in_group("main")
+		if main_ != null:
+			main_.call("strange_night", Nights.STRANGE[pick]["id"]), true)
+	if m._first == null:
+		m._first = go
+	Kit.text(low, "%d of %d done" % [m.progress.strange.size(), Nights.STRANGE.size()], 18, Kit.SOFT).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	m._look = d["hero"]
+	m.show_hero.emit(d["hero"])

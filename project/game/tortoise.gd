@@ -3,7 +3,7 @@ extends RefCounted
 
 
 const SOFT: float = 0.75
-const TOUCH: float = 0.42
+const TOUCH: float = 0.48
 const INSIDE: float = 0.66
 const FLUFF_MOST: int = 40
 const NEAR: float = 1.55

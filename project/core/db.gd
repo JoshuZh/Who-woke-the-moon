@@ -17,37 +17,37 @@ const BASE: Dictionary = {"dmg": 1.0, "haste": 1.0, "size": 1.0, "count": 0.0, "
 	"luck": 0.0, "speed": 9.0, "jumps": 1.0, "jump": 10.5, "xp": 1.0, "coins": 1.0, "knock": 1.0, "leech": 0.0, "evade": 0.0, "thorns": 0.0, "shield": 0.0, "boss": 1.0, "skill": 1.0, "moon": 1.0, "charges": 0.0}
 
 const HEROES: Array[Dictionary] = [
-	{"id": "goose", "name": "Dennis", "what": "A goose. Loud.", "weapon": "honk", "cost": 0, "stats": {"jumps": 1.0, "speed": 0.7, "hp": 10.0}, "perk": "One extra jump. Hold jump to glide.",
+	{"id": "goose", "name": "Dennis", "what": "A goose. Loud.", "weapon": "honk", "cost": 0, "stats": {"jumps": 1.0, "speed": 0.7, "hp": 45.0, "armor": 4.0}, "perk": "One extra jump. Hold jump to glide. You can't be hit during Big Flap.",
 		"skill": "Big Flap", "skill_what": "Shoot up and forward, and blow away everything below.", "skill2": "Fresh Loaf", "skill2_what": "Throw a loaf of bread. Foes run to it, and then it explodes.", "cd2": 12.0, "cd": 6.0, "color": Color("fbf7ee")},
 	{"id": "knight", "name": "Sir Clank", "what": "The armour is a bucket.", "weapon": "spoon", "cost": 0, "stats": {"armor": 12.0, "hp": 30.0, "speed": -0.5}, "perk": "More health and armour.",
 		"skill": "Bucket Charge", "skill_what": "Charge through the crowd. Nothing hurts you on the way.", "skill2": "Bucket Toss", "skill2_what": "Throw your bucket through the crowd. It comes back.", "cd2": 5.0, "cd": 7.0, "color": Color("9fb0d4")},
-	{"id": "frog", "name": "Croak", "what": "A frog. Always too loud.", "weapon": "bass", "cost": 120, "stats": {"jump": 3.0, "dur": 0.1}, "perk": "Jumps higher, and landing hurts what is under you.",
+	{"id": "frog", "name": "Croak", "what": "A frog. Always too loud.", "weapon": "bass", "cost": 120, "stats": {"jump": 3.0, "dur": 0.1, "hp": 40.0, "armor": 4.0}, "perk": "Jumps higher, and landing hurts what is under you.",
 		"skill": "Stage Dive", "skill_what": "Leap, then slam down on the crowd.", "skill2": "Tongue Tied", "skill2_what": "Your tongue grabs what you look at and pulls you there.", "cd2": 4.5, "cd": 7.0, "color": Color("57c45e")},
-	{"id": "nan", "name": "Nan", "what": "You woke her up. Bad idea.", "weapon": "needles", "cost": 260, "stats": {"regen": 0.6, "luck": 0.15, "speed": -0.4}, "perk": "Heals over time, and finds better things.",
+	{"id": "nan", "name": "Nan", "what": "You woke her up. Bad idea.", "weapon": "needles", "cost": 260, "dare": "MOON_5", "stats": {"regen": 0.6, "luck": 0.15, "speed": -0.4, "hp": 25.0, "armor": 4.0}, "perk": "Heals over time, and finds better things.",
 		"skill": "Quilt Fort", "skill_what": "A dome that stops shots, slows foes and heals you.", "skill2": "Hush Now", "skill2_what": "Everything in front of you falls asleep for 3 seconds.", "cd2": 11.0, "cd": 14.0, "color": Color("7a4fb8")},
-	{"id": "raccoon", "name": "Fuse", "what": "A raccoon with stolen fireworks.", "weapon": "crackers", "cost": 420, "stats": {"coins": 0.35, "crit": 0.05}, "perk": "More coins, more crits.",
+	{"id": "raccoon", "name": "Fuse", "what": "A raccoon with stolen fireworks.", "weapon": "crackers", "cost": 420, "stats": {"coins": 0.35, "crit": 0.05, "hp": 60.0, "armor": 4.0, "dmg": 0.1}, "perk": "More coins, more crits.",
 		"skill": "Short Fuse", "skill_what": "Dash, and leave explosions behind you.", "skill2": "Bin Day", "skill2_what": "Throw a bin full of fireworks. Stand close and it launches you too.", "cd2": 6.0, "cd": 8.0, "color": Color("ff5a36")},
-	{"id": "fish", "name": "Captain Gil", "what": "The first fish on the moon.", "weapon": "bubble", "cost": 600, "stats": {"size": 0.1, "haste": 0.05, "hp": -10.0}, "perk": "Everything is a bit bigger and faster.",
+	{"id": "fish", "name": "Captain Gil", "what": "The first fish on the moon.", "weapon": "bubble", "cost": 600, "stats": {"size": 0.1, "haste": 0.05, "hp": 55.0, "armor": 6.0}, "perk": "Everything is a bit bigger and faster.",
 		"skill": "Whirlpool", "skill_what": "Throw a ball of water that pulls foes in, then bursts.", "skill2": "Jet Stream", "skill2_what": "Surf forward on a wave that washes foes away.", "cd2": 9.0, "cd": 10.0, "color": Color("ff7a1e")},
-	{"id": "sloth", "name": "Monday", "what": "A sloth. Would rather not.", "weapon": "mousetrap", "cost": 700, "stats": {"hp": 45.0, "speed": -1.0, "dmg": 0.18}, "perk": "Slow, hard to hurt, and hits harder than anybody.",
+	{"id": "sloth", "name": "Monday", "what": "A sloth. Would rather not.", "weapon": "mousetrap", "cost": 700, "dare": "MOON_60", "stats": {"hp": 45.0, "speed": -1.0, "dmg": 0.18}, "perk": "Slow, hard to hurt, and hits harder than anybody.",
 		"skill": "Five Minutes", "skill_what": "Take a nap: you heal and nothing can hurt you. Then you wake up with a huge yawn. Jump to wake up early.", "skill2": "Pillow Ride", "skill2_what": "Ride a giant pillow through the crowd. When you get off, it keeps rolling.", "cd2": 7.0, "cd": 13.0, "color": Color("5fc9b8")},
-	{"id": "mole", "name": "Dot", "what": "A mole. Digs first, asks later.", "weapon": "torch", "cost": 850, "stats": {"crit": 0.08, "luck": 0.1, "speed": 0.2}, "perk": "More crits, and a nose for good things.",
+	{"id": "mole", "name": "Dot", "what": "A mole. Digs first, asks later.", "weapon": "torch", "cost": 850, "dare": "MOONCHEST", "stats": {"crit": 0.08, "luck": 0.1, "speed": 0.2, "hp": 25.0, "armor": 4.0}, "perk": "More crits, and a nose for good things.",
 		"skill": "Dig Down", "skill_what": "Dig under the ground, where nothing can hurt you, and burst out again. Jump to come up early.", "skill2": "Row of Molehills", "skill2_what": "Seven molehills explode in a row and throw foes into the air.", "cd2": 6.0, "cd": 8.0, "color": Color("ff7fa0")},
-	{"id": "octo", "name": "Octavia", "what": "An octopus. She is the whole band.", "weapon": "cymbals", "cost": 1000, "stats": {"haste": 0.08, "magnet": 3.0, "hp": -5.0}, "perk": "Eight arms: faster attacks, and picks things up from further away.",
-		"skill": "Ink Cloud", "skill_what": "Dash away and leave a cloud of ink. Foes inside can not see and stand still.", "skill2": "Eight Slaps", "skill2_what": "Eight quick slaps in front of you. The last one sends foes flying.", "cd2": 6.0, "cd": 9.0, "color": Color("f0568a")},
-	{"id": "bill", "name": "Bill", "what": "A cuckoo. Left the clock to become a cowboy.", "weapon": "popgun", "cost": 300, "stats": {"crit": 0.08, "hp": -10.0, "pspeed": 0.15}, "perk": "You aim: hold {fire} and all you carry fires where you point. You hit 30% harder while you aim, and up to 130% harder if you keep hitting.",
-		"skill": "High Noon", "skill_what": "Look at foes to mark them. Then he shoots them all at once.", "skill2": "Trick Shot", "skill2_what": "A cork that jumps from foe to foe. Ready again twice as fast if you hit somebody.", "cd2": 5.0, "cd": 12.0, "color": Color("58aede")},
-	{"id": "bruno", "name": "Bruno", "what": "A retired boxer. He likes being hit.", "weapon": "mitts", "cost": 400, "stats": {"hp": 90.0, "armor": 8.0, "speed": -0.6, "regen": 0.4}, "perk": "Hits hurt him 40% less. Every hit makes him angrier: up to +165% damage.",
+	{"id": "octo", "name": "Octavia", "what": "An octopus. She is the whole band.", "weapon": "cymbals", "cost": 1000, "dare": "EVOLVE_4", "stats": {"haste": 0.08, "magnet": 3.0, "hp": 20.0, "armor": 4.0}, "perk": "Eight arms: faster attacks, and picks things up from further away.",
+		"skill": "Ink Cloud", "skill_what": "Dash away and leave a cloud of ink. Foes inside cannot see and stand still.", "skill2": "Eight Slaps", "skill2_what": "Eight quick slaps in front of you. The last one sends foes flying.", "cd2": 6.0, "cd": 9.0, "color": Color("f0568a")},
+	{"id": "bill", "name": "Bill", "what": "A cuckoo. Left the clock to become a cowboy.", "weapon": "popgun", "cost": 300, "dare": "THIEF_3", "stats": {"crit": 0.08, "hp": 20.0, "armor": 6.0, "pspeed": 0.15}, "perk": "You aim: hold {fire} and all you carry fires where you point. You hit 30% harder while you aim, and up to 130% harder if you keep hitting.",
+		"skill": "High Noon", "skill_what": "Look at foes to mark them. Then he shoots them all at once. A moment of safety as you draw.", "skill2": "Trick Shot", "skill2_what": "A cork that jumps from foe to foe. Ready again twice as fast if you hit somebody.", "cd2": 5.0, "cd": 12.0, "color": Color("58aede")},
+	{"id": "bruno", "name": "Bruno", "what": "A retired boxer. He likes being hit.", "weapon": "mitts", "cost": 400, "stats": {"hp": 75.0, "armor": 8.0, "speed": -0.6, "regen": 0.4}, "perk": "Hits hurt him 40% less. Every hit makes him angrier: up to +165% damage.",
 		"skill": "Give It Back", "skill_what": "One huge punch with all his anger. The angrier he is, the bigger it gets, and the more it heals him.", "skill2": "Is That All?", "skill2_what": "For 3 seconds he pulls foes in, hits hardly hurt him, and every one makes him twice as angry.", "cd2": 13.0, "cd": 5.0, "color": Color("d8283c")},
-	{"id": "toot", "name": "Toot", "what": "A night train without brakes.", "weapon": "kettle", "cost": 800, "stats": {"speed": 0.6, "hp": 10.0, "jumps": 0.0}, "perk": "Never stops. Beaten foes become wagons that run others over. Drive a circle and touch your last wagon to crush everybody inside. Big hits break a wagon and hurt a lot less.",
+	{"id": "toot", "name": "Toot", "what": "A night train without brakes.", "weapon": "kettle", "cost": 800, "stats": {"speed": 0.6, "hp": 10.0, "jumps": 0.0}, "perk": "Never stops. Beaten foes become wagons that run others over. Drive a circle and touch your last wagon to crush everybody inside. Big hits break a wagon and hurt less.",
 		"skill": "Full Steam", "skill_what": "3 seconds at top speed. Nothing hurts you, and the whole train hits three times as hard.", "skill2": "Uncouple", "skill2_what": "Half of your wagons drive off, find foes, and explode.", "cd2": 7.0, "cd": 10.0, "color": Color("5a78f0")},
 	{"id": "ben", "name": "Benedict", "what": "An egg. Very brave, very breakable.", "weapon": "planes", "cost": 900, "stats": {"speed": 0.8, "luck": 0.1}, "perk": "He has four shells, and every hit breaks one. One grows back after 11 seconds unhurt, and beating foes mends them too. Extra health becomes damage. Near misses make him braver: up to +175% damage, until he is hit.",
 		"skill": "Roll Out", "skill_what": "Roll through everybody. Nothing can break you, and it makes you braver.", "skill2": "Sunny Side Up", "skill2_what": "A giant fried egg on the ground. It burns foes and slows them.", "cd2": 8.0, "cd": 6.0, "color": Color("ffcf6a")},
-	{"id": "shep", "name": "Shep", "what": "A sheepdog. Cannot see a thing, has never lost a sheep.", "weapon": "wool", "cost": 500, "stats": {"hp": 15.0, "speed": 0.4, "magnet": 1.0}, "perk": "Beaten foes turn into lambs, up to 24. They follow him and headbutt whatever comes close.",
+	{"id": "shep", "name": "Shep", "what": "A sheepdog. Cannot see a thing, has never lost a sheep.", "weapon": "wool", "cost": 500, "stats": {"hp": 40.0, "speed": 0.4, "magnet": 1.0}, "perk": "Starts with 6 lambs. Beaten foes turn into lambs, up to 24. They follow him and headbutt whatever comes close.",
 		"skill": "Off You Go", "skill_what": "The whole flock charges where you look, straight through the crowd.", "skill2": "Round Up", "skill2_what": "The flock circles you for 4 seconds, stops shots and keeps foes away.", "cd2": 11.0, "cd": 7.0, "color": Color("506a98")},
-	{"id": "wick", "name": "Wick", "what": "A candle. Has one night left and plans to use it.", "weapon": "disco", "cost": 950, "stats": {"haste": 0.05, "speed": 0.3, "hp": 20.0}, "perk": "He melts. The less health he has, the smaller he gets and the harder he hits: up to +130%. Beating foes gives him wax back.",
-		"skill": "Flare Up", "skill_what": "Burn a bit of your own health for a huge burst of fire. It never kills you.", "skill2": "Blown Out", "skill2_what": "Turn into smoke: nothing can touch you. Then you light up again with a bang.", "cd2": 8.0, "cd": 4.0, "color": Color("ffb84a")},
-	{"id": "tuck", "name": "Tuck", "what": "A tortoise in a quilt. In no hurry, and in everybody's way.", "weapon": "marble", "cost": 350, "stats": {"hp": 80.0, "armor": 8.0, "regen": 0.4, "speed": -0.8}, "perk": "He walks right into foes: bites do less than half the harm, and he shoves them aside. Bump into enough of them and his quilt bursts, throws them back and heals him. His weapons do 25% less.",
+	{"id": "wick", "name": "Wick", "what": "A candle. Has one night left and plans to use it.", "weapon": "disco", "cost": 950, "stats": {"haste": 0.05, "speed": 0.3, "hp": 20.0}, "perk": "He melts. The less health he has, the smaller he gets and the harder he hits: up to +75%. Beating foes gives him wax back.",
+		"skill": "Flare Up", "skill_what": "Burn a bit of your own health for a huge burst of fire. It never takes your last bit of health.", "skill2": "Blown Out", "skill2_what": "Turn into smoke: nothing can touch you. Then you light up again with a bang.", "cd2": 8.0, "cd": 4.0, "color": Color("ffb84a")},
+	{"id": "tuck", "name": "Tuck", "what": "A tortoise in a quilt. In no hurry, and in everybody's way.", "weapon": "marble", "cost": 350, "stats": {"hp": 65.0, "armor": 8.0, "regen": 0.4, "speed": -0.8}, "perk": "He walks right into foes: bites do less than half the harm, and he shoves them aside. Bump into enough of them and his quilt bursts, throws them back and heals him. His weapons do 25% less.",
 		"skill": "Loose Shell", "skill_what": "Head in, and off he spins. He bounces from foe to foe and off walls, faster and harder every time. You can steer.", "skill2": "Tucked In", "skill2_what": "Inside the shell for 2.5 seconds. Hits hurt a third less, and shots bounce back. Then out he pops and they all fly.", "cd2": 12.0, "cd": 6.0, "color": Color("62b070")},
 ]
 
@@ -80,7 +80,7 @@ const FOES: Array[Dictionary] = [
 	{"id": "socky", "name": "Lost Sock", "move": Mv.DASH, "hp": 48.0, "speed": 5.8, "dmg": 14.0, "radius": 0.5, "height": 0.9, "xp": 4.0, "cost": 3.4, "range": 11.0, "every": 2.7, "blood": Color("8a4fd0"), "bounce": 0.06},
 	{"id": "mug", "name": "First Coffee", "move": Mv.EXPLODE, "hp": 44.0, "speed": 7.4, "dmg": 17.0, "radius": 0.45, "height": 1.2, "xp": 4.0, "cost": 3.0, "blood": Color("8a4a2a"), "stride": 8.0, "bounce": 0.09},
 	{"id": "kite", "name": "Runaway Kite", "move": Mv.FLY, "hp": 11.0, "speed": 7.4, "dmg": 6.0, "radius": 0.5, "height": 0.9, "xp": 1.0, "cost": 1.4, "fly": 1.6, "bounce": 0.03, "blood": Color("ffd23e")},
-	{"id": "bunny", "name": "Dust Bunny", "move": Mv.BURROW, "hp": 15.0, "speed": 7.2, "dmg": 7.0, "radius": 0.42, "height": 0.9, "xp": 1.0, "cost": 1.3, "every": 2.2, "bounce": 0.05, "blood": Color("b8a8cc")},
+	{"id": "bunny", "name": "Dust Bunny", "move": Mv.BURROW, "hp": 15.0, "speed": 7.2, "dmg": 6.0, "radius": 0.42, "height": 0.9, "xp": 1.0, "cost": 1.3, "every": 2.2, "bounce": 0.05, "blood": Color("b8a8cc")},
 	{"id": "carpet", "name": "Flying Bath Mat", "move": Mv.FLYRANGED, "hp": 36.0, "speed": 6.0, "dmg": 10.0, "radius": 0.6, "height": 0.7, "xp": 4.0, "cost": 3.8, "fly": 3.4, "range": 15.0, "every": 3.2, "shot_speed": 13.0, "bolt": 0, "burst": 3, "bounce": 0.02, "blood": Color("d8304a")},
 	{"id": "firefly", "name": "Fat Firefly", "move": Mv.FLYRANGED, "hp": 24.0, "speed": 5.8, "dmg": 8.0, "radius": 0.42, "height": 0.8, "xp": 3.0, "cost": 2.6, "fly": 2.8, "range": 13.0, "every": 2.8, "shot_speed": 12.0, "bolt": 4, "bounce": 0.03, "blood": Color("d8ff5a")},
 	{"id": "saucer", "name": "Little Visitor", "move": Mv.BOMBER, "hp": 56.0, "speed": 6.6, "dmg": 13.0, "radius": 0.6, "height": 0.8, "xp": 6.0, "cost": 5.0, "fly": 5.0, "range": 18.0, "every": 3.0, "shot_speed": 17.0, "bolt": 10, "burst": 3, "bounce": 0.01, "blood": Color("5ff0b8")},
@@ -114,11 +114,11 @@ const FOES: Array[Dictionary] = [
 	{"id": "popbox", "name": "Angry Popcorn", "move": Mv.CHASE, "hp": 30.0, "speed": 6.8, "dmg": 10.0, "radius": 0.45, "height": 1.1, "xp": 2.0, "cost": 2.0, "stride": 8.0, "bounce": 0.12, "blood": Color("fff0c0")},
 	{"id": "flybook", "name": "Overdue Book", "move": Mv.SWOOP, "hp": 34.0, "speed": 8.6, "dmg": 11.0, "radius": 0.55, "height": 0.6, "xp": 2.0, "cost": 2.2, "fly": 4.2, "bounce": 0.02, "blood": Color("f4e4c0"), "range": 13.0, "every": 3.2},
 	{"id": "inkblot", "name": "Ink Blot", "move": Mv.LEAP, "hp": 44.0, "speed": 6.8, "dmg": 13.0, "radius": 0.5, "height": 0.8, "xp": 3.0, "cost": 2.6, "every": 2.4, "bounce": 0.08, "blood": Color("3a4ae0"), "range": 9.0, "bolt": 2},
-	{"id": "grabber", "name": "Grabby Hand", "move": Mv.BURROW, "hp": 60.0, "speed": 7.2, "dmg": 16.0, "radius": 0.55, "height": 0.9, "xp": 4.0, "cost": 3.4, "range": 12.0, "every": 2.0, "stride": 9.0, "bounce": 0.03, "blood": Color("7a4ad8")},
+	{"id": "grabber", "name": "Grabby Hand", "move": Mv.BURROW, "hp": 60.0, "speed": 7.2, "dmg": 13.0, "radius": 0.55, "height": 0.9, "xp": 4.0, "cost": 3.4, "range": 12.0, "every": 2.0, "stride": 9.0, "bounce": 0.03, "blood": Color("7a4ad8")},
 	{"id": "claw", "name": "The Claw", "title": "Everybody is a winner", "move": Mv.BOSS, "hp": 6600.0, "speed": 5.6, "dmg": 30.0, "radius": 2.0, "height": 6.2, "xp": 22.0, "cost": 0.0, "mass": 99.0, "skin": 0.01, "blood": Color("ff7ac0"), "stride": 1.5, "bounce": 0.03},
 	{"id": "librarian", "name": "The Night Librarian", "title": "Shhhh", "move": Mv.BOSS, "hp": 25000.0, "speed": 6.4, "dmg": 34.0, "radius": 1.7, "height": 7.4, "xp": 34.0, "cost": 0.0, "mass": 99.0, "skin": 0.007, "blood": Color("4a8a7a"), "stride": 1.5, "bounce": 0.03},
 	{"id": "underbed", "name": "The Other One", "title": "You only ever looked under the front", "move": Mv.BOSS, "hp": 40000.0, "speed": 7.0, "dmg": 38.0, "radius": 2.9, "height": 6.4, "xp": 45.0, "cost": 0.0, "mass": 99.0, "skin": 0.006, "blood": Color("6a3ad0"), "stride": 1.2, "bounce": 0.03},
-	{"id": "ram", "name": "Headbutt Ram", "move": Mv.DASH, "hp": 44.0, "speed": 5.4, "dmg": 14.0, "radius": 0.55, "height": 1.0, "xp": 4.0, "cost": 3.6, "range": 11.0, "every": 3.0, "stride": 7.0, "bounce": 0.06, "blood": Color("6a5c94")},
+	{"id": "ram", "name": "Headbutt Ram", "move": Mv.DASH, "hp": 44.0, "speed": 5.4, "dmg": 12.0, "radius": 0.55, "height": 1.0, "xp": 4.0, "cost": 3.6, "range": 11.0, "every": 3.0, "stride": 7.0, "bounce": 0.06, "blood": Color("6a5c94")},
 	{"id": "raven", "name": "Field Raven", "move": Mv.SWOOP, "hp": 11.0, "speed": 6.4, "dmg": 8.0, "radius": 0.5, "height": 0.8, "xp": 1.0, "cost": 1.5, "fly": 4.2, "range": 12.0, "every": 3.4, "bounce": 0.02, "blood": Color("5a4a9a")},
 	{"id": "rollkin", "name": "Rolling Pumpkin", "move": Mv.ROLLER, "hp": 40.0, "speed": 4.6, "dmg": 13.0, "radius": 0.55, "height": 1.1, "xp": 4.0, "cost": 3.4, "range": 15.0, "every": 2.6, "bounce": 0.1, "blood": Color("f07a24")},
 	{"id": "strawlet", "name": "Spare Straw", "move": Mv.CHASE, "hp": 13.0, "speed": 4.9, "dmg": 7.0, "radius": 0.42, "height": 1.2, "xp": 1.0, "cost": 1.1, "bounce": 0.12, "blood": Color("f0c85a")},
@@ -175,17 +175,17 @@ const FOES: Array[Dictionary] = [
 
 const WEAPONS: Array[Dictionary] = [
 	{"id": "honk", "r": 0, "name": "Honk", "what": "A wall of noise in front of you.", "evo": "Air Raid Goose", "evo_what": "Honks in every direction at once.", "charm": "megaphone",
-		"dmg": 18.0, "cd": 1.05, "count": 1, "size": 7.0, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["size", 0.13, "x", "reach"], ["count", 1, "+", "honk"]]},
+		"dmg": 20.0, "cd": 1.05, "count": 1, "size": 7.0, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["size", 0.13, "x", "reach"], ["count", 1, "+", "honk"]]},
 	{"id": "spoon", "r": 0, "name": "Big Spoon", "what": "Swings a very big spoon.", "evo": "Ladle of Legend", "evo_what": "Every swing throws a spoon across the field.", "charm": "dumbbells",
-		"dmg": 30.0, "cd": 1.15, "count": 1, "size": 4.6, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["size", 0.12, "x", "reach"], ["count", 1, "+", "swing"]]},
+		"dmg": 33.0, "cd": 1.15, "count": 1, "size": 4.6, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["size", 0.12, "x", "reach"], ["count", 1, "+", "swing"]]},
 	{"id": "bass", "r": 0, "name": "Bass Drop", "what": "A beat that hits everything around you.", "evo": "Subwoofer", "evo_what": "Hits twice, and stuns.", "charm": "trampoline",
 		"dmg": 16.0, "cd": 1.35, "count": 1, "size": 6.0, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.11, "/", "speed"], ["size", 0.12, "x", "reach"]]},
 	{"id": "needles", "r": 0, "name": "Knitting Needles", "what": "Fast needles that fly straight ahead.", "evo": "Extreme Knitting", "evo_what": "Needles go through everything, and there are more.", "charm": "socks",
-		"dmg": 11.0, "cd": 0.72, "count": 2, "size": 1.0, "pierce": 1, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["pierce", 1, "+", "pierce"], ["count", 1, "+", "needle"]]},
+		"dmg": 12.5, "cd": 0.72, "count": 2, "size": 1.0, "pierce": 1, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["pierce", 1, "+", "pierce"], ["count", 1, "+", "needle"]]},
 	{"id": "crackers", "r": 1, "name": "Firecrackers", "what": "Lobbed at the thickest part of the crowd.", "evo": "Grand Finale", "evo_what": "Every blast throws out five more.", "charm": "clover",
-		"dmg": 26.0, "cd": 1.7, "count": 1, "size": 3.0, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["size", 0.12, "x", "blast"], ["count", 1, "+", "cracker"]]},
+		"dmg": 29.0, "cd": 1.7, "count": 1, "size": 3.0, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["size", 0.12, "x", "blast"], ["count", 1, "+", "cracker"]]},
 	{"id": "bubble", "r": 0, "name": "Bubble Blaster", "what": "Bubbles that bounce from foe to foe.", "evo": "Deep Breath", "evo_what": "Huge bubbles that hardly ever stop.", "charm": "bigsoap",
-		"dmg": 10.5, "cd": 0.95, "count": 1, "size": 1.0, "pierce": 3, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["pierce", 2, "+", "bounces"], ["count", 1, "+", "bubble"]]},
+		"dmg": 12.5, "cd": 0.95, "count": 1, "size": 1.0, "pierce": 3, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["pierce", 2, "+", "bounces"], ["count", 1, "+", "bubble"]]},
 	{"id": "cymbals", "r": 1, "name": "Crash Cymbals", "what": "Circle around you, edge first.", "evo": "Crash Course", "evo_what": "They never stop, and there is a second ring.", "charm": "battery",
 		"dmg": 21.0, "cd": 6.0, "count": 3, "size": 4.3, "life": 4.2, "up": [["dmg", 0.18, "x", "damage"], ["size", 0.1, "x", "reach"], ["life", 0.15, "x", "time"], ["count", 1, "+", "cymbal"]]},
 	{"id": "wool", "r": 1, "name": "Woolly Static", "what": "Lightning that jumps from foe to foe.", "evo": "Tumble Dryer", "evo_what": "Three bolts at once, and each one blasts.", "charm": "coffee",
@@ -195,17 +195,17 @@ const WEAPONS: Array[Dictionary] = [
 	{"id": "marble", "r": 2, "name": "Lost Marble", "what": "A big marble that rolls over foes.", "evo": "Lost All Marbles", "evo_what": "A marble the size of a car.", "charm": "pan", "dare": "SLIDER",
 		"dmg": 29.0, "cd": 2.2, "count": 1, "size": 1.0, "pierce": 7, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["size", 0.12, "x", "size"], ["count", 1, "+", "marble"]]},
 	{"id": "kettle", "r": 2, "name": "Angry Kettle", "what": "Leaves clouds of scalding steam.", "evo": "Tea Time Is Over", "evo_what": "Clouds are huge, and slow everything inside.", "charm": "plasters", "dare": "MOOD_4",
-		"dmg": 9.0, "cd": 2.5, "count": 1, "size": 2.3, "life": 3.6, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["size", 0.12, "x", "size"], ["count", 1, "+", "cloud"]]},
+		"dmg": 8.0, "cd": 2.5, "count": 1, "size": 2.3, "life": 3.6, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["size", 0.12, "x", "size"], ["count", 1, "+", "cloud"]]},
 	{"id": "disco", "r": 3, "name": "Disco Ball", "what": "Spinning beams of light.", "evo": "Saturday Night", "evo_what": "The beams never go out, and there are two more.", "charm": "lunch", "dare": "BOSS_2",
 		"dmg": 21.0, "cd": 6.0, "count": 2, "size": 10.0, "life": 3.8, "up": [["dmg", 0.18, "x", "damage"], ["size", 0.11, "x", "reach"], ["life", 0.15, "x", "time"], ["count", 1, "+", "beam"]]},
 	{"id": "planes", "r": 2, "name": "Paper Planes", "what": "They circle, pick somebody, and go for them.", "evo": "First Class", "evo_what": "Three more planes, and every one of them goes off.", "charm": "straw", "dare": "AIRTIME",
 		"dmg": 15.0, "cd": 1.35, "count": 2, "size": 1.0, "pierce": 1, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["pierce", 1, "+", "pierce"], ["count", 1, "+", "plane"]]},
 	{"id": "torch", "r": 3, "name": "Under-cover Torch", "what": "A beam of light that burns whatever you look at.", "evo": "Lighthouse", "evo_what": "Shines behind you too, and a lot further.", "charm": "pencil", "dare": "BOSS_3",
-		"dmg": 8.5, "cd": 0.25, "count": 1, "size": 10.0, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.09, "/", "speed"], ["size", 0.12, "x", "reach"], ["count", 1, "+", "beam"]]},
+		"dmg": 7.8, "cd": 0.25, "count": 1, "size": 10.0, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.09, "/", "speed"], ["size", 0.12, "x", "reach"], ["count", 1, "+", "beam"]]},
 	{"id": "mousetrap", "r": 1, "name": "Mousetrap", "what": "Leaves traps behind you. Snap.", "evo": "Rat Race", "evo_what": "Bigger traps that snap three times each.", "charm": "beads",
 		"dmg": 42.0, "cd": 1.15, "count": 1, "size": 3.1, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["size", 0.12, "x", "reach"], ["count", 1, "+", "trap"]]},
 	{"id": "popgun", "r": 0, "name": "Popgun", "what": "One cork, very fast, straight through.", "evo": "Pop Goes Everything", "evo_what": "Three corks at once, and every one of them goes off.", "charm": "bigsoap",
-		"dmg": 25.0, "cd": 0.78, "count": 1, "size": 1.0, "pierce": 2, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["pierce", 1, "+", "pierce"], ["count", 1, "+", "cork"]]},
+		"dmg": 28.0, "cd": 0.78, "count": 1, "size": 1.0, "pierce": 2, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["pierce", 1, "+", "pierce"], ["count", 1, "+", "cork"]]},
 	{"id": "mitts", "r": 0, "name": "Boxing Mitts", "what": "One, two. They are on springs.", "evo": "Knockout", "evo_what": "Punches both ways at once, and whoever is hit sees stars.", "charm": "lunch",
 		"dmg": 15.0, "cd": 0.95, "count": 1, "size": 4.9, "up": [["dmg", 0.18, "x", "damage"], ["cd", 0.1, "/", "speed"], ["size", 0.12, "x", "reach"], ["count", 1, "+", "round"]]},
 ]
@@ -247,13 +247,13 @@ const ITEMS: Array[Dictionary] = [
 	{"id": "kneepads", "name": "Knee Pads", "r": 0, "what": "Sliding into foes hurts them more and knocks them away"},
 	{"id": "pocketwatch", "name": "Moon Dial", "r": 0, "what": "Your skills come back 6% sooner, and the moon looks 8% more often", "add": {"skill": 0.06, "moon": 0.08}},
 	{"id": "jumper", "name": "Loose Thread", "r": 1, "what": "10% of hits tie 3 more foes to the one you hit and hurt them too"},
-	{"id": "pogo", "name": "Pogo Stick", "r": 1, "what": "+1 jump. The moon can not see you in the first second of a jump", "add": {"jumps": 1.0}},
+	{"id": "pogo", "name": "Pogo Stick", "r": 1, "what": "+1 jump. The moon cannot see you in the first second of a jump", "add": {"jumps": 1.0}},
 	{"id": "blanket", "name": "Safety Blanket", "r": 1, "what": "A shield of 7% of your health. It takes half of every hit. Fool the moon and it is full again", "add": {"shield": 0.07}},
 	{"id": "popcorn", "name": "Hot Popcorn", "r": 1, "what": "10% of beaten foes explode and throw the others into the air"},
 	{"id": "lolly", "name": "Ice Lolly", "r": 1, "what": "12% chance to chill foes to half speed. Twice that while the moon looks"},
 	{"id": "dentures", "name": "The Moon's Dentures", "r": 1, "what": "Every 3 foes you beat in their sleep heal you for 1", "add": {"leech": 1.0}},
 	{"id": "hedgehog", "name": "Grumpy Hedgehog", "r": 1, "what": "Foes that hurt you are thrown up high and take 5 times that damage", "add": {"thorns": 5.0}},
-	{"id": "cuckoo", "name": "Cuckoo Clock", "r": 1, "what": "Every 6 seconds, 3 cuckoos attack foes. 8 of them when the moon opens its eyes"},
+	{"id": "cuckoo", "name": "Cuckoo Clock", "r": 1, "what": "Every 6 seconds, 3 cuckoos attack foes. 8 of them when the moon opens her eyes"},
 	{"id": "tophat", "name": "Ringmaster's Hat", "r": 1, "what": "+8% size and reach. The moon's light is 13% smaller", "add": {"size": 0.08}},
 	{"id": "seconds", "name": "Second Helping", "r": 1, "what": "Every third well-timed hop fires one of your weapons an extra time"},
 	{"id": "flipflops", "name": "Racing Flip-flops", "r": 1, "what": "The faster you move, the more damage you do. Counts double downhill"},
@@ -265,7 +265,7 @@ const ITEMS: Array[Dictionary] = [
 	{"id": "cheese", "name": "Moon Cheese", "r": 2, "what": "+5% damage every time you fool the moon, up to 10 times"},
 	{"id": "piano", "name": "Grand Piano", "r": 2, "what": "Landing from high up hurts everybody around you"},
 	{"id": "vinyl", "name": "Lullaby Record", "r": 3, "what": "Foes below 10% health are beaten at once", "dare": "STAGE_4"},
-	{"id": "prism", "name": "Broken Prism", "r": 2, "what": "15% of shots split in two when they hit. 45% while the moon looks", "dare": "KILLS_300_MIN"},
+	{"id": "prism", "name": "Broken Prism", "r": 2, "what": "15% of shots split in two when they hit. 45% while the moon looks", "dare": "KILLS_200_MIN"},
 	{"id": "kazoo", "name": "Kazoo", "r": 0, "what": "Using a skill: +28% attack speed for 4 seconds"},
 	{"id": "whoopee", "name": "Whoopee Cushion", "r": 0, "what": "Every jump in the air blasts what is below you"},
 	{"id": "sparebatt", "name": "Spare Batteries", "r": 1, "what": "+1 charge for both skills, and the moon looks 25% more often", "add": {"charges": 1.0}},
@@ -292,10 +292,10 @@ const ITEMS: Array[Dictionary] = [
 	{"id": "tintank", "name": "Tin Tank", "r": 1, "toy": true, "what": "A tank that drives over small foes and fires exploding corks"},
 	{"id": "airmouse", "name": "Mouse Copter", "r": 2, "toy": true, "what": "A helicopter that flies with you, shoots and drops bombs"},
 	{"id": "milkfly", "name": "Night Feed", "r": 2, "toy": true, "what": "A flying bottle that heals you a little every 5 seconds"},
-	{"id": "bathplug", "name": "Bath Plug", "r": 2, "what": "While the moon looks, foes slide into its light and burn", "dare": "BOSS_10"},
+	{"id": "bathplug", "name": "Bath Plug", "r": 2, "what": "While the moon looks, foes slide into her light and burn", "dare": "BOSS_10"},
 	{"id": "attickey", "name": "Attic Key", "r": 2, "what": "Chests cost 12% less", "dare": "BOSS_11"},
 	{"id": "shaker", "name": "Shaken Globe", "r": 3, "what": "Every 14 seconds everything near you freezes", "dare": "BOSS_12"},
-	{"id": "speaker", "name": "Blown Speaker", "r": 2, "what": "+0.3 crit damage. When the moon closes its eyes, foes near you stay stunned", "add": {"critmul": 0.3}},
+	{"id": "speaker", "name": "Blown Speaker", "r": 2, "what": "+0.3 crit damage. When the moon closes her eyes, foes near you stay stunned", "add": {"critmul": 0.3}},
 	{"id": "goldstars", "name": "Gold Stars", "r": 0, "what": "+1% damage for every 4 seconds you do not get hurt, up to 25%"},
 	{"id": "penny", "name": "Heads-up Penny", "r": 0, "what": "+7% luck. 1 time in 4 the moon sees you and does not notice", "add": {"luck": 0.07}},
 	{"id": "pedometer", "name": "Pedometer", "r": 1, "what": "Every 30 metres you walk, a ring goes out from you and hurts foes"},
@@ -321,16 +321,16 @@ const ITEMS: Array[Dictionary] = [
 	{"id": "wishstar", "name": "Wish Upon", "r": 2, "trick": true, "what": "Every level up brings down 6 shooting stars", "dare": "LOOP"},
 	{"id": "growth", "name": "Growth Spurt", "r": 3, "trick": true, "what": "You get bigger with every level: +2 health and +0.5% size each", "dare": "LEVEL_60"},
 	{"id": "badteeth", "name": "Borrowed Teeth", "r": 5, "deal": 1, "what": "Everyone you beat heals you for 1. While you are at full health: +60% damage", "curse": "You no longer heal by yourself, and hearts do nothing", "mul": {"regen": 0.0}},
-	{"id": "blackcandle", "name": "Black Candle", "r": 5, "deal": 0, "what": "Everyone within 9 m burns hard, all the time. +50% damage", "curse": "It gets dark: you can not see far", "add": {"dmg": 0.5}},
+	{"id": "blackcandle", "name": "Black Candle", "r": 5, "deal": 0, "what": "Everyone within 9 m burns hard, all the time. +50% damage", "curse": "It gets dark: you cannot see far", "add": {"dmg": 0.5}},
 	{"id": "redshoes", "name": "Red Shoes", "r": 5, "deal": 1, "what": "+35% speed. You trample foes you run past, and hits miss you 1 time in 5", "curse": "You can never stand still", "add": {"speed": 3.2, "evade": 0.2}},
 	{"id": "buttondoll", "name": "Button Doll", "r": 5, "deal": 0, "what": "Every second it sticks a pin into the 10 nearest foes, and into a boss 3 pins", "curse": "You lose a third of your health", "mul": {"hp": 0.67}},
-	{"id": "crackedmirror", "name": "Cracked Mirror", "r": 5, "deal": 0, "what": "Every weapon fires 3 more", "curse": "You take 50% more damage", "add": {"count": 3.0}},
+	{"id": "crackedmirror", "name": "Cracked Mirror", "r": 5, "deal": 0, "what": "Every weapon fires 2 more", "curse": "You take 50% more damage", "add": {"count": 2.0}},
 	{"id": "contract", "name": "Fat Contract", "r": 5, "deal": 2, "what": "+90% damage", "curse": "You lose a coin every second, and more when you are rich", "mul": {"dmg": 1.9}},
 	{"id": "nightfuel", "name": "Nightmare Fuel", "r": 5, "deal": 0, "what": "+80% attack speed, and skills come back 30% sooner", "curse": "The moon wakes up 50% faster", "add": {"skill": 0.3}, "mul": {"haste": 1.8}},
 	{"id": "wolfpelt", "name": "Wolf Pelt", "r": 5, "deal": 0, "what": "+10% crit chance and 8% more for every step the moon wakes up. Crits hit for twice as much", "curse": "No armour, no shield and no blocked hits for you", "add": {"crit": 0.1}, "mul": {"critmul": 2.0, "armor": 0.0, "shield": 0.0}},
 	{"id": "cardhouse", "name": "House of Cards", "r": 5, "deal": 0, "what": "It builds itself up: +140% damage after 30 seconds without a hit", "curse": "Every hit knocks it down, and hurts 20% more"},
 	{"id": "firstegg", "name": "Early Breakfast", "r": 5, "deal": 2, "what": "Now: 6 levels at once", "curse": "From now on you get 30% less experience", "mul": {"xp": 0.7}},
-	{"id": "doubles", "name": "Two of Everything", "r": 5, "deal": 2, "what": "Now: one more of every grey and green item you carry", "curse": "From now on chests cost three times as much"},
+	{"id": "doubles", "name": "Two of Everything", "r": 5, "deal": 2, "what": "Now: one more of every Common and Uncommon item you carry", "curse": "From now on chests cost three times as much"},
 	{"id": "wrongname", "name": "The Wrong Name", "r": 5, "deal": 1, "what": "Bosses have 45% less health", "curse": "Everybody else has 35% more"},
 	{"id": "badpenny", "name": "Bad Penny", "r": 5, "deal": 2, "what": "Every small chest has three items in it", "curse": "Everything costs twice as much"},
 	{"id": "stolenhour", "name": "Stolen Hour", "r": 5, "deal": 1, "what": "Using a skill freezes everyone else for 3 seconds, and you do 50% more damage meanwhile", "curse": "Your weapons attack 20% slower", "mul": {"haste": 0.8}},
@@ -349,7 +349,7 @@ const ITEMS: Array[Dictionary] = [
 	{"id": "ticket", "name": "Free Ride Ticket", "r": 2, "what": "Trampolines hurt everyone close to them", "dare": "BOSS_13"},
 	{"id": "bookmark", "name": "Velvet Bookmark", "r": 2, "what": "+2 skips in every new place, and +12% experience", "add": {"xp": 0.12}, "dare": "BOSS_14"},
 	{"id": "nightcap", "name": "Storyteller's Cap", "r": 3, "what": "+2% damage for every page you have found in the Storybook", "dare": "PAGES_ALL"},
-	{"id": "horns", "name": "Paper Horns", "r": 2, "what": "+16% damage for every devil item you carry", "dare": "DEVIL_4"},
+	{"id": "horns", "name": "Paper Horns", "r": 2, "what": "+16% damage for every devil item you carry", "dare": "DEVIL_2"},
 	{"id": "stardust", "name": "Jar of Stardust", "r": 2, "what": "+16% health and +10% attack speed for every angel item you carry", "dare": "ANGEL_2"},
 	{"id": "bubblewrap", "name": "Bubble Wrap", "r": 0, "what": "Every hit on you does 2.5 less, and pushes foes back"},
 	{"id": "elastic", "name": "Elastic Band", "r": 2, "what": "The moon looks for 2 seconds longer. +10% duration", "add": {"dur": 0.1}},
@@ -379,6 +379,14 @@ const ITEMS: Array[Dictionary] = [
 	{"id": "grabclaw", "name": "Claw Machine", "r": 3, "what": "Every 9 seconds a claw comes down, takes the strongest foe near you and drops it on the others"},
 	{"id": "rewind", "name": "Second Dream", "r": 3, "what": "Fall below a quarter of your health and the last 5 seconds never happened. Once in 60 seconds"},
 	{"id": "loosescrew", "name": "Loose Screw", "r": 3, "what": "Your damage changes every second, from half to two and a half times"},
+	{"id": "moonstruck", "name": "Moonstruck", "r": 3, "keystone": true, "toy": "keystone", "pic": "stringmoon", "what": "The moon looks twice as often and never hurts you. Get caught and every foe hits 40% harder for 8 seconds. Foes asleep in her light take nearly three times the damage", "add": {"moon": 1.0}},
+	{"id": "featherweight", "name": "Featherweight", "r": 3, "keystone": true, "toy": "keystone", "pic": "airtime", "what": "You hit twice as hard while you are in the air, and half as hard on the ground. Gravity pulls you a third less"},
+	{"id": "fulltilt", "name": "Full Tilt", "r": 3, "keystone": true, "toy": "keystone", "pic": "flipflops", "what": "Your damage grows with your speed: half standing still, up to 2.5 times at 22 m/s. Slower than your normal running speed, you take 50% more damage"},
+	{"id": "chainreaction", "name": "Chain Reaction", "r": 3, "keystone": true, "toy": "keystone", "pic": "popcorn", "what": "Every foe you beat explodes and throws the others into the air. You attack 25% slower", "mul": {"haste": 0.75}},
+	{"id": "ricochet", "name": "Ricochet Rule", "r": 3, "keystone": true, "toy": "keystone", "pic": "superball", "what": "All your shots chase foes and bounce on to 3 more. Weapons that do not shoot hit 40% softer"},
+	{"id": "piedpiper", "name": "Pied Piper", "r": 3, "keystone": true, "toy": "keystone", "pic": "duckling", "dare": "TOYS_4", "what": "Your pals and toys hit three times as hard, and wagons and lambs 50% harder. Your own weapons hit 35% softer"},
+	{"id": "thickskin", "name": "Thick Skin", "r": 3, "keystone": true, "toy": "keystone", "pic": "bubblewrap", "what": "One hit can never take more than 8% of your health. You never heal by yourself, except lying still under the moon", "mul": {"regen": 0.0}},
+	{"id": "loadeddice", "name": "Loaded Dice", "r": 3, "keystone": true, "toy": "keystone", "pic": "jackpot", "dare": "DOORS_5", "what": "Chests and big chests are free, but offer one less choice. A chest that would offer two gives you its item"},
 ]
 
 
@@ -405,7 +413,7 @@ const PAIRS: Array[Dictionary] = [
 	{"id": "freeze", "name": "Brain Freeze", "a": "lolly", "b": "jumper", "what": "The thread ties up 3 more foes, and more foes are chilled"},
 	{"id": "moving", "name": "Moving Day", "a": "piano", "b": "anvil", "what": "A smash is followed by 3 more pianos"},
 	{"id": "pins", "name": "Pins and Needles", "a": "hedgehog", "b": "blanket", "what": "While your shield is up, it stings everything close to you"},
-	{"id": "elevenses", "name": "Elevenses", "a": "espresso", "b": "tea", "what": "+20% attack speed and 1 more healing a second", "add": {"haste": 0.2, "regen": 1.0}},
+	{"id": "elevenses", "name": "Elevenses", "a": "espresso", "b": "tea", "what": "Tea break: stand still for a second to heal 6% and attack 40% faster for 5 seconds. Once every 11 seconds", "do": "tea"},
 	{"id": "snack", "name": "Midnight Snack", "a": "dentures", "b": "sponge", "what": "Beating sleepers heals 3 times as much"},
 	{"id": "rush", "name": "Rush Hour", "a": "cuckoo", "b": "seconds", "what": "Cuckoos come out twice as often"},
 	{"id": "money", "name": "Old Money", "a": "piggy", "b": "monocle", "what": "The more coins you carry, the more you crit"},
@@ -424,23 +432,23 @@ const PAIRS: Array[Dictionary] = [
 	{"id": "soda", "name": "Soda Fountain", "a": "fizz", "b": "straw", "what": "Shaken Fizz keeps fizzing for 24 hops"},
 	{"id": "family", "name": "Family Photo", "a": "twin", "b": "duckling", "what": "Your followers hit twice as hard"},
 	{"id": "slush", "name": "Trampoline Park", "a": "anvil", "b": "pogo", "what": "Every bounce goes off like a small smash"},
-	{"id": "brass", "name": "Brass Section", "a": "kazoo", "b": "honk", "what": "Honk: 1 more honk, +30% damage", "w": {"count": 1, "dmg": 1.3}},
-	{"id": "pudding", "name": "Pudding", "a": "sponge", "b": "spoon", "what": "Big Spoon: +35% reach, +25% damage", "w": {"size": 1.35, "dmg": 1.25}},
-	{"id": "drop", "name": "Drop It", "a": "speaker", "b": "bass", "what": "Bass Drop: 1 more beat, +30% reach", "w": {"count": 1, "size": 1.3}},
+	{"id": "brass", "name": "Brass Section", "a": "kazoo", "b": "honk", "what": "Honk: 1 more honk. Using a skill honks all around you", "w": {"count": 1}, "do": "brass"},
+	{"id": "pudding", "name": "Pudding", "a": "sponge", "b": "spoon", "what": "Big Spoon: +25% reach. Every third swing throws a spoon across the field", "w": {"size": 1.25}, "do": "throw"},
+	{"id": "drop", "name": "Drop It", "a": "speaker", "b": "bass", "what": "Bass Drop: 1 more beat. Every beat stuns for a moment", "w": {"count": 1}, "do": "stun"},
 	{"id": "goalposts", "name": "Jumpers for Goalposts", "a": "jumper", "b": "needles", "what": "Knitting Needles: 2 more needles", "w": {"count": 2}},
-	{"id": "relight", "name": "Do Not Relight", "a": "matches", "b": "crackers", "what": "Firecrackers: 1 more, +30% blast", "w": {"count": 1, "size": 1.3}},
+	{"id": "relight", "name": "Do Not Relight", "a": "matches", "b": "crackers", "what": "Firecrackers: 1 more. Every blast leaves fire on the ground", "w": {"count": 1}, "do": "fire"},
 	{"id": "slushie", "name": "Slushie", "a": "lolly", "b": "bubble", "what": "Bubble Blaster: 1 more bubble, +30% damage", "w": {"count": 1, "dmg": 1.3}},
-	{"id": "circus", "name": "Three-ring Circus", "a": "tophat", "b": "cymbals", "what": "Crash Cymbals: 2 more cymbals", "w": {"count": 2}},
+	{"id": "circus", "name": "Three-ring Circus", "a": "tophat", "b": "cymbals", "what": "Crash Cymbals: 1 more cymbal. Every third ring flies out to the crowd and comes back", "w": {"count": 1}, "do": "throw"},
 	{"id": "cling", "name": "Static Cling", "a": "blanket", "b": "wool", "what": "Woolly Static: 1 more bolt, +30% damage", "w": {"count": 1, "dmg": 1.3}},
-	{"id": "slippery", "name": "Slippery", "a": "kneepads", "b": "banana", "what": "Boomerbanana: 1 more banana, +25% size", "w": {"count": 1, "size": 1.25}},
+	{"id": "slippery", "name": "Slippery", "a": "kneepads", "b": "banana", "what": "Boomerbanana: 1 more banana. Starting a slide throws two bananas out to the sides", "w": {"count": 1}, "do": "slide"},
 	{"id": "strike", "name": "Strike", "a": "bowling", "b": "marble", "what": "Lost Marble: 1 more marble, +40% size", "w": {"count": 1, "size": 1.4}},
-	{"id": "brew", "name": "Proper Brew", "a": "tea", "b": "kettle", "what": "Angry Kettle: 1 more cloud, +40% size", "w": {"count": 1, "size": 1.4}},
+	{"id": "brew", "name": "Proper Brew", "a": "tea", "b": "kettle", "what": "Angry Kettle: 1 more cloud. Standing in your own steam heals you", "w": {"count": 1}, "do": "heal"},
 	{"id": "floor", "name": "Dance Floor", "a": "flipflops", "b": "disco", "what": "Disco Ball: 1 more beam, +35% damage", "w": {"count": 1, "dmg": 1.35}},
 	{"id": "origami", "name": "Origami", "a": "receipt", "b": "planes", "what": "Paper Planes: 2 more planes, +20% damage", "w": {"count": 2, "dmg": 1.2}},
-	{"id": "highbeam", "name": "High Beam", "a": "sparebatt", "b": "torch", "what": "Under-cover Torch: +40% reach, +35% damage", "w": {"size": 1.4, "dmg": 1.35}},
-	{"id": "bait", "name": "Bait", "a": "cheese", "b": "mousetrap", "what": "Mousetrap: 1 more trap, +40% reach", "w": {"count": 1, "size": 1.4}},
+	{"id": "highbeam", "name": "High Beam", "a": "sparebatt", "b": "torch", "what": "Under-cover Torch: +40% reach. Foes that stay in the beam fall asleep", "w": {"size": 1.4}, "do": "sleep"},
+	{"id": "bait", "name": "Bait", "a": "cheese", "b": "mousetrap", "what": "Mousetrap: 1 more trap. Traps pull foes in before they snap", "w": {"count": 1}, "do": "pull"},
 	{"id": "teaparty", "name": "Tea Party", "a": "eggtimer", "b": "tea", "what": "The Egg Timer goes off twice as often, and heals you"},
-	{"id": "casino", "name": "High Roller", "a": "jackpot", "b": "penny", "what": "Every 10th kill pays out"},
+	{"id": "casino", "name": "High Roller", "a": "jackpot", "b": "penny", "what": "Every 10th foe you beat pays out"},
 	{"id": "eclipse", "name": "Eclipse", "a": "stringmoon", "b": "lantern", "what": "A second moon, the other way round"},
 	{"id": "victoria", "name": "Victoria Sponge", "a": "jamjar", "b": "sponge", "what": "Standing in your own jam heals you"},
 	{"id": "playtime", "name": "Playtime", "a": "hopscotch", "b": "pogo", "what": "Hops count double, and 1 more jump", "add": {"jumps": 1.0}},
@@ -448,8 +456,8 @@ const PAIRS: Array[Dictionary] = [
 	{"id": "mirrorball", "name": "Mirror Ball", "a": "handmirror", "b": "disco", "what": "Disco Ball: 1 more beam, +30% reach", "w": {"count": 1, "size": 1.3}},
 	{"id": "burning", "name": "Burning Glass", "a": "magnifier", "b": "torch", "what": "Under-cover Torch: 1 more beam, +30% damage", "w": {"count": 1, "dmg": 1.3}},
 	{"id": "walkies", "name": "Walk the Dog", "a": "yoyo", "b": "superball", "what": "2 more yo-yos every time"},
-	{"id": "poppop", "name": "Pop Pop", "a": "popcorn", "b": "popgun", "what": "Popgun: 1 more cork, +25% damage", "w": {"count": 1, "dmg": 1.25}},
-	{"id": "montage", "name": "Training Montage", "a": "jumprope", "b": "mitts", "what": "Boxing Mitts: 1 more round, +20% reach", "w": {"count": 1, "size": 1.2}},
+	{"id": "poppop", "name": "Pop Pop", "a": "popcorn", "b": "popgun", "what": "Popgun: 1 more cork. Every cork goes off where it stops", "w": {"count": 1}, "do": "blast"},
+	{"id": "montage", "name": "Training Montage", "a": "jumprope", "b": "mitts", "what": "Boxing Mitts: every hop you land in time throws a punch both ways", "do": "hop"},
 	{"id": "soldiers", "name": "Egg and Soldiers", "a": "eggcup", "b": "lasttoast", "what": "The Egg Cup is back twice as fast"},
 	{"id": "seventies", "name": "Seventies Night", "a": "lavalamp", "b": "disco", "what": "Disco Ball: 1 more beam, +30% damage", "w": {"count": 1, "dmg": 1.3}},
 	{"id": "forecast", "name": "Shipping Forecast", "a": "thunderjar", "b": "seashell", "what": "Lightning strikes 4 more foes"},
@@ -471,13 +479,13 @@ const SETS: Dictionary = {
 const STAGES: Array[Dictionary] = [
 	{"id": "downs", "shape": "hills", "name": "Dewy Downs", "line": "Where the sheep are supposed to stay", "bosses": [12, 44, 100],
 		"foes": [[0, 0.0, 9.0], [1, 1.0, 3.0], [26, 0.8, 2.5]],
-		"crew": {12: [[4, 0.7, 4.0], [65, 1.6, 3.0], [2, 2.0, 3.0], [7, 3.6, 1.4]], 44: [[68, 0.2, 6.0], [66, 0.7, 5.0], [67, 1.8, 3.0], [5, 4.2, 1.6]], 100: [[98, 0.2, 7.0], [1, 1.0, 3.0], [2, 2.6, 2.5]]},
+		"crew": {12: [[4, 0.7, 4.0], [65, 1.6, 3.0], [2, 2.0, 3.0], [7, 3.6, 1.4]], 44: [[68, 0.2, 6.0], [66, 0.7, 5.0], [67, 1.8, 3.0], [5, 4.2, 1.6]], 100: [[98, 0.5, 5.0], [1, 1.0, 3.0], [2, 2.6, 2.5]]},
 		"big": ["mesa1", "mesa2", "arch"], "rocks": ["mesa3"], "trees": ["oak", "oak", "pine", "pine", "shroom", "grave", "pumpkin"],
 		"grass": [Color("2a8a86"), Color("62c088")], "bloom": Color("9c7ae0"), "flower": Color("fff0fa"), "soil": [Color("e07cb4"), Color("43368e")], "path": Color("d89aa4"), "fog": [Color("b4b4f0"), Color("f6cfe4")], "sky": [Color("4f6fe0"), Color("f0bce4")], "cloud": Color("fff4fb"), "sun": Color("fff0d6"), "shade": Color("5a52bc"), "rim": Color("ffe2f2"),
 		"sun_dir": Vector3(-0.45, 0.72, 0.52), "fog_range": Vector4(34, 190, 0.8, 0.0), "bumps": 1.0, "steps": 5.0, "music": "downs", "next": ["dunes", "toybox", "bath", "garden"]},
 	{"id": "dunes", "name": "Crumpled Dunes", "line": "Somebody never makes their bed", "bosses": [13, 45],
 		"foes": [[2, 0.0, 5.0], [26, 0.6, 3.0], [11, 1.6, 2.0]],
-		"crew": {13: [[27, 0.0, 8.0], [24, 0.8, 3.5], [61, 1.8, 2.6]], 45: [[69, 0.0, 8.0], [9, 1.2, 2.2], [1, 0.0, 4.0]]},
+		"crew": {13: [[27, 1.0, 2.5], [24, 0.8, 3.5], [61, 2.5, 1.5]], 45: [[69, 0.0, 8.0], [9, 1.2, 2.2], [1, 0.0, 4.0]]},
 		"big": ["dune1", "dune2", "ribs"], "rocks": ["dune3"], "trees": ["pillowcactus", "pillowcactus", "deadtree"],
 		"grass": [Color("d87c66"), Color("f6bc80")], "bloom": Color("ea7aa4"), "flower": Color("fff4dc"), "soil": [Color("ff8674"), Color("6a3488")], "path": Color("f8d49c"), "fog": [Color("ffb29c"), Color("ffdca8")], "sky": [Color("5c50c4"), Color("ffbe94")], "cloud": Color("ffeadc"), "sun": Color("fff0d0"), "shade": Color("8a4cae"), "rim": Color("fff0c0"),
 		"sun_dir": Vector3(0.62, 0.5, 0.4), "fog_range": Vector4(30, 180, 0.82, 0.01), "bumps": 1.35, "steps": 0.0, "music": "dunes", "next": ["bog", "kitchen", "attic", "funfair"]},
@@ -589,9 +597,9 @@ const STAGES: Array[Dictionary] = [
 
 const DARES: Dictionary = {
 	"FIRST_NIGHT": ["Can't Sleep", "Finish a run, any way it ends"],
-	"KILLS_1000": ["Counting Sheep", "Beat 1,000 bad dreams"],
-	"KILLS_20000": ["Insomniac", "Beat 20,000 bad dreams"],
-	"KILLS_300_MIN": ["Rude Awakening", "Beat 200 bad dreams within one minute"],
+	"KILLS_1000": ["Counting Sheep", "Beat 5,000 bad dreams in all"],
+	"KILLS_20000": ["Insomniac", "Beat 100,000 bad dreams in all"],
+	"KILLS_200_MIN": ["Rude Awakening", "Beat 300 bad dreams within one minute"],
 	"BOSS_1": ["First Night", "Beat the boss of Dewy Downs"],
 	"BOSS_2": ["Made the Bed", "Beat the boss of the Crumpled Dunes"],
 	"BOSS_3": ["Lights Out", "Beat the boss of the Nightlight Bog"],
@@ -614,11 +622,11 @@ const DARES: Dictionary = {
 	"BOSS_20": ["Checkmate", "Beat the boss of the Board Game"],
 	"BOSS_21": ["Over the Moon", "Find the place above the moon, and beat who lives there"],
 	"TOP_STEP": ["Top of the Stairs", "Climb a stair of islands to the very top"],
-	"DEVIL_4": ["Rock Bottom", "Carry two devil items at once"],
+	"DEVIL_2": ["Rock Bottom", "Carry two devil items at once"],
 	"ANGEL_2": ["Little Angel", "Carry two angel items at once"],
 	"PAGES_ALL": ["Bedtime Story", "Find every page of the Storybook"],
 	"ROGUES_10": ["Rogues' Gallery", "Beat 10 different bosses"],
-	"ROGUES_22": ["Nobody Left to Fight", "Beat every boss"],
+	"ROGUES_ALL": ["Nobody Left to Fight", "Beat every boss"],
 	"SCENIC": ["The Scenic Route", "Reach the Far Side without the Crumpled Dunes and the Nightlight Bog"],
 	"ALL_ENDS": ["Slept Like a Log", "See every ending"],
 	"STAGE_4": ["Small Step", "Reach the Far Side"],
@@ -638,7 +646,7 @@ const DARES: Dictionary = {
 	"SHOP_8": ["Pocket Money", "Buy 8 things from machines and stalls in one run"],
 	"WAKE_5": ["Good Neighbour", "Wake friends who nodded off 5 times in one run"],
 	"PARTY_BOSS": ["Pillow Fight", "Beat a boss together with friends"],
-	"DEALS_3": ["The Small Print", "Make two deals in one run"],
+	"DEALS_2": ["The Small Print", "Make two deals in one run"],
 	"AIRTIME": ["Frequent Flyer", "Stay in the air for 6 seconds"],
 	"NO_HIT_BOSS": ["Did You Even Wake Up?", "Beat a boss without being hurt by anything"],
 	"SHRINES_4": ["Let Sleeping Stones Lie", "Win 4 stone sleeper fights in one run"],
@@ -663,12 +671,43 @@ const DARES: Dictionary = {
 	"MOON_5": ["Fast Asleep, Honest", "Fool the moon 5 times in one run"],
 	"LULLABY": ["Sing It Back to Sleep", "Find every lost singer on your way, and let them sing to the last boss"],
 	"DAILY_7": ["Regular Sleeper", "Finish the Dream of the Day on 7 different days"],
+	"DAILY_30": ["Old Dreamer", "Finish the Dream of the Day on 30 different days"],
+	"STRANGE_4": ["Strange Bedfellow", "Finish 4 different Strange Nights"],
+	"STRANGE_ALL": ["Stranger Than Fiction", "Finish every Strange Night"],
 }
 
+const DARE_NEED: Dictionary = {
+	"KILLS_1000": 5000, "KILLS_20000": 100000, "KILLS_200_MIN": 300, "LEVEL_30": 30, "LEVEL_60": 60, "EVOLVE_4": 4, "ITEMS_25": 25, "CHESTS_12": 12,
+	"SLIDER": 1500, "SMASH_25": 25, "PAIRS_3": 3, "TOYS_4": 4, "SHOP_8": 8, "WAKE_5": 5, "DEALS_2": 2, "DEVIL_2": 2, "ANGEL_2": 2, "AIRTIME": 6,
+	"SHRINES_4": 4, "NOON_25": 25, "RING_30": 30, "HEAP_25": 25, "FLOCK_24": 24, "THIEF_3": 3, "DOORS_5": 5, "CHOIR_4": 4, "MOON_60": 60, "MOON_5": 5,
+	"MOOD_4": 4, "MOOD_7": 7, "ROGUES_10": 10, "DAILY_7": 7, "DAILY_30": 30, "SLEEPLESS_10": 10, "STRANGE_4": 4,
+}
+
+const SECRET_DARES: Dictionary = {
+	"BOSS_15": "Somebody under the bed only opens the door for customers",
+	"BOSS_21": "The cow knows the way up",
+	"TOP_STEP": "Some islands are stairs",
+	"LULLABY": "Lost voices like company, all the way to the end",
+	"BELLS_2": "Two small bells in one place. Ring them both",
+	"CHOIR_4": "Four voices make a choir",
+}
+
+const DARE_ZS: PackedInt32Array = [25, 50, 100]
+const EASY_DARES: PackedStringArray = ["FIRST_NIGHT", "KILLS_1000", "BOSS_1", "EVOLVE_1", "PAIRS_3", "SET_1", "CHESTS_12", "SLIDER", "AIRTIME", "SHOP_8", "THIEF_3", "MOON_5", "MOOD_4", "LEVEL_30", "ITEMS_25", "TOYS_4", "DOORS_5", "SHRINES_4", "KILLS_200_MIN"]
+const BIG_DARES: PackedStringArray = ["BOSS_4", "BOSS_15", "BOSS_21", "ALL_ENDS", "HARD_WIN", "SLEEPLESS_1", "SLEEPLESS_10", "ROGUES_ALL", "PAGES_ALL", "LULLABY", "KILLS_20000", "STRANGE_ALL"]
+const HERO_DARES: PackedStringArray = ["NOON_25", "GRUDGE_FULL", "RING_30", "NERVE_FULL", "FLOCK_24", "SHORT_WICK", "HEAP_25"]
+const DARE_KINDS: PackedStringArray = ["All", "Places and bosses", "Heroes", "Feats", "Secrets"]
+
+const TINTS: Array[Dictionary] = [
+	{"id": "moon", "name": "Moonlight", "color": Color("b8c8ff"), "cost": 800},
+	{"id": "gold", "name": "Gold Leaf", "color": Color("ffd36a"), "cost": 1600},
+	{"id": "night", "name": "Nightmare", "color": Color("b48aff"), "cost": 3200},
+]
+
 const LEVELS: Array[Dictionary] = [
-	{"id": "nap", "name": "Nap", "what": "Good for a first night. Fewer foes, and they are weaker. The moon wakes slowly. Pays 30% fewer Zs.", "hp": 0.7, "dmg": 0.54, "pace": 0.8, "zs": 0.7, "later": 0.9, "crowd": 0.8, "later_beams": 3.0},
-	{"id": "night", "name": "Restless Night", "what": "The normal game.", "hp": 0.95, "dmg": 0.92, "pace": 1.0, "zs": 1.0, "later": 1.0},
-	{"id": "terror", "name": "Night Terror", "what": "More foes, and they are tougher and come sooner. Pays 60% more Zs.", "hp": 1.2, "dmg": 1.18, "pace": 1.2, "zs": 1.6, "later": 1.62},
+	{"id": "nap", "name": "Nap", "what": "Good for a first night. Fewer foes, and they are weaker. The moon wakes slowly. (Pays a few fewer Zs.)", "hp": 0.7, "dmg": 0.54, "pace": 0.8, "zs": 0.85, "later": 0.9, "crowd": 0.8, "later_beams": 3.0},
+	{"id": "night", "name": "Restless Night", "what": "The normal game.", "hp": 0.95, "dmg": 0.92, "pace": 1.0, "zs": 1.0, "later": 1.0, "first": 0.93},
+	{"id": "terror", "name": "Night Terror", "what": "More foes, and they are tougher and come sooner. Pays 60% more Zs.", "hp": 1.2, "dmg": 1.18, "pace": 1.2, "zs": 1.6, "later": 1.35},
 ]
 
 static func at(list: Array, id: String) -> int:
@@ -688,7 +727,7 @@ static func gadget(id: String) -> Dictionary:
 const KINDS: Dictionary = {"moon": ["Moon", Color("ffe08a")], "air": ["Air", Color("8fdcff")], "run": ["Running", Color("8ff0b0")], "boom": ["Bangs", Color("ff9f7a")], "shots": ["Shots", Color("ff8fc0")], "pals": ["Company", Color("c0a4ff")], "tough": ["Tough", Color("a8c0ea")], "lucky": ["Luck", Color("ffd060")]}
 const LIKES: Dictionary = {"goose": ["air", "run"], "knight": ["boom", "pals"], "frog": ["air", "run"], "nan": ["tough", "moon"], "raccoon": ["lucky", "shots"], "fish": ["run", "moon"], "sloth": ["tough", "air"], "mole": ["lucky", "boom"], "octo": ["shots", "pals"], "bill": ["run", "lucky"], "bruno": ["tough", "moon"], "toot": ["run", "pals"], "ben": ["run", "boom"], "shep": ["pals", "moon"], "wick": ["boom", "shots"], "tuck": ["tough", "run"]}
 const WEAPON_KIND: Dictionary = {"honk": "boom", "spoon": "tough", "bass": "moon", "needles": "shots", "crackers": "boom", "bubble": "shots", "cymbals": "tough", "wool": "moon", "banana": "run", "marble": "air", "kettle": "boom", "disco": "moon", "planes": "pals", "torch": "shots", "mousetrap": "lucky", "popgun": "shots", "mitts": "tough"}
-const KIND_OF: Dictionary = {"hiccup": "boom", "paperplane": "air", "envelope": "lucky", "dots": "shots", "rung": "air", "pancakes": "tough", "grabclaw": "pals", "rewind": "tough", "vitamin": "moon", "lid": "moon", "lolly": "moon", "dentures": "moon", "tophat": "moon", "nurse": "moon", "cheese": "moon", "sparebatt": "moon", "bowling": "lucky", "fridge": "moon", "bathplug": "moon", "speaker": "moon", "stringmoon": "moon", "elastic": "moon", "penny": "moon", "nightowl": "moon", "vacuum": "lucky", "whistle": "moon", "espresso": "moon", "pocketwatch": "lucky", "shades": "moon", "lasttoast": "moon", "tea": "air", "monocle": "air", "pogo": "air", "airtime": "air", "lightsleep": "air", "whoopee": "air", "piano": "air", "wellies": "air", "ticket": "air", "cocktail": "air", "popcorn": "air", "hopscotch": "air", "kneepads": "run", "flipflops": "run", "pedometer": "run", "jamjar": "run", "restless": "run", "cannonball": "run", "fizz": "run", "seconds": "run", "jumprope": "run", "slippers": "run", "lavalamp": "run", "receipt": "run", "anvil": "boom", "snowglobe": "boom", "doubledip": "boom", "crown": "boom", "confetti": "boom", "kazoo": "boom", "plughole": "boom", "shaker": "boom", "eggtimer": "boom", "cake": "boom", "metronome": "boom", "seashell": "boom", "superball": "shots", "yeast": "shots", "prism": "shots", "pepper": "shots", "gravy": "shots", "jumper": "shots", "matches": "shots", "domino": "shots", "magnifier": "shots", "thunderjar": "shots", "crank": "shots", "loosescrew": "shots", "vinyl": "shots", "moth": "pals", "duckling": "pals", "twin": "pals", "sentry": "pals", "tintank": "pals", "airmouse": "pals", "milkfly": "pals", "cuckoo": "pals", "lantern": "pals", "toytrain": "pals", "nightbus": "pals", "yoyo": "pals", "cutlery": "pals", "magicball": "pals", "horns": "pals", "nightcap": "pals", "stardust": "pals", "sponge": "tough", "hedgehog": "tough", "blanket": "tough", "snooze": "tough", "balloon": "tough", "handmirror": "tough", "bubblewrap": "tough", "pillowfort": "tough", "blackbook": "tough", "eggcup": "tough", "dreamnet": "tough", "gluestick": "tough", "growth": "tough", "piggy": "lucky", "jackpot": "lucky", "goldstars": "lucky", "attickey": "lucky", "coupon": "lucky", "wishbone": "lucky", "oddbutton": "lucky", "leftover": "lucky", "butterfingers": "lucky", "wishstar": "lucky", "bookmark": "lucky"}
+const KIND_OF: Dictionary = {"hiccup": "boom", "paperplane": "air", "envelope": "lucky", "dots": "shots", "rung": "air", "pancakes": "tough", "grabclaw": "pals", "rewind": "tough", "vitamin": "moon", "lid": "moon", "lolly": "moon", "dentures": "moon", "tophat": "moon", "nurse": "moon", "cheese": "moon", "sparebatt": "moon", "bowling": "lucky", "fridge": "moon", "bathplug": "moon", "speaker": "moon", "stringmoon": "moon", "elastic": "moon", "penny": "moon", "nightowl": "moon", "vacuum": "lucky", "whistle": "moon", "espresso": "moon", "pocketwatch": "lucky", "shades": "moon", "lasttoast": "moon", "tea": "air", "monocle": "air", "pogo": "air", "airtime": "air", "lightsleep": "air", "whoopee": "air", "piano": "air", "wellies": "air", "ticket": "air", "cocktail": "air", "popcorn": "air", "hopscotch": "air", "kneepads": "run", "flipflops": "run", "pedometer": "run", "jamjar": "run", "restless": "run", "cannonball": "run", "fizz": "run", "seconds": "run", "jumprope": "run", "slippers": "run", "lavalamp": "run", "receipt": "run", "anvil": "boom", "snowglobe": "boom", "doubledip": "boom", "crown": "boom", "confetti": "boom", "kazoo": "boom", "plughole": "boom", "shaker": "boom", "eggtimer": "boom", "cake": "boom", "metronome": "boom", "seashell": "boom", "superball": "shots", "yeast": "shots", "prism": "shots", "pepper": "shots", "gravy": "shots", "jumper": "shots", "matches": "shots", "domino": "shots", "magnifier": "shots", "thunderjar": "shots", "crank": "shots", "loosescrew": "shots", "vinyl": "shots", "moth": "pals", "duckling": "pals", "twin": "pals", "sentry": "pals", "tintank": "pals", "airmouse": "pals", "milkfly": "pals", "cuckoo": "pals", "lantern": "pals", "toytrain": "pals", "nightbus": "pals", "yoyo": "pals", "cutlery": "pals", "magicball": "pals", "horns": "pals", "nightcap": "pals", "stardust": "pals", "sponge": "tough", "hedgehog": "tough", "blanket": "tough", "snooze": "tough", "balloon": "tough", "handmirror": "tough", "bubblewrap": "tough", "pillowfort": "tough", "blackbook": "tough", "eggcup": "tough", "dreamnet": "tough", "gluestick": "tough", "growth": "tough", "piggy": "lucky", "jackpot": "lucky", "goldstars": "lucky", "attickey": "lucky", "coupon": "lucky", "wishbone": "lucky", "oddbutton": "lucky", "leftover": "lucky", "butterfingers": "lucky", "wishstar": "lucky", "bookmark": "lucky", "moonstruck": "moon", "featherweight": "air", "fulltilt": "run", "chainreaction": "boom", "ricochet": "shots", "piedpiper": "pals", "thickskin": "tough", "loadeddice": "lucky"}
 
 
 static func kind(id: String) -> String:
@@ -739,7 +778,7 @@ static func opens_way(id: String, beaten: Dictionary, trail: PackedStringArray, 
 		return dares.has(s["dare"])
 	match id:
 		"under": return beaten.has("under")
-		"toybox": return beaten.has("dunes")
+		"toybox": return beaten.has("dunes") or int(beaten.get("downs", 0)) >= 2
 		"kitchen": return beaten.has("bog")
 		"cloud": return beaten.has("far")
 		"drawer": return trail.has("far") and beaten.has("far") and (trail.has("toybox") or trail.has("kitchen"))
@@ -757,12 +796,40 @@ static func opens_way(id: String, beaten: Dictionary, trail: PackedStringArray, 
 
 
 static func opened_by(dare: String) -> Dictionary:
-	for l: Array in [WEAPONS, CHARMS, ITEMS, STAGES]:
+	for l: Array in [WEAPONS, CHARMS, ITEMS, STAGES, HEROES]:
 		for d: Dictionary in l:
 			if d.get("dare", "") == dare:
 				return d
 	return {}
 
+
+
+static func dare_zs(id: String) -> int:
+	return DARE_ZS[0] if id in EASY_DARES else DARE_ZS[2] if id in BIG_DARES else DARE_ZS[1]
+
+
+static func dare_kind(id: String) -> int:
+	if id.begins_with("BOSS_") or id in ["STAGE_4", "SCENIC", "ALL_ENDS", "TOP_STEP"]:
+		return 1
+	if id in HERO_DARES:
+		return 2
+	return 3
+
+
+static func dare_need(id: String) -> int:
+	match id:
+		"ROGUES_ALL": return bosses().size()
+		"PAGES_ALL": return Story.PAGES.size()
+		"ALL_HEROES": return HEROES.size()
+		"ALL_ENDS": return STAGES.filter(func(s: Dictionary) -> bool: return s.has("end")).size()
+		"SLEEPLESS_10": return Nights.RUNGS.size()
+		"STRANGE_ALL": return Nights.STRANGE.size()
+	return int(DARE_NEED.get(id, 0))
+
+
+static func tint(id: String) -> Dictionary:
+	var i: int = at(TINTS, id)
+	return TINTS[i] if i >= 0 else {}
 
 
 static func pages() -> PackedStringArray:

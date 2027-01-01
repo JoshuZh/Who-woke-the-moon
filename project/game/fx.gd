@@ -82,7 +82,31 @@ static func flat_material(w: World, kind: int) -> ShaderMaterial:
 	m.set_shader_parameter("kind", kind)
 	m.set_shader_parameter("heights", w.heights)
 	m.set_shader_parameter("field", Vector3(1.0 / (World.N * World.CELL), World.ORG - World.CELL * 0.5, 0.14))
+	_tune(m)
+	_made.append(weakref(m))
 	return m
+
+
+static var _made: Array[WeakRef] = []
+
+
+static func _tune(m: ShaderMaterial) -> void:
+	var s: Color = Options.safe_col()
+	m.set_shader_parameter("safe", Vector4(s.r, s.g, s.b, 1.0))
+	m.set_shader_parameter("calm", 1.0 if Options.get_value("calm") else 0.0)
+
+
+static func tune_flats() -> void:
+	var live: Array[WeakRef] = []
+	for r: WeakRef in _made:
+		var m: ShaderMaterial = r.get_ref()
+		if m == null:
+			continue
+		live.append(r)
+		_tune(m)
+		if m.next_pass is ShaderMaterial:
+			_tune(m.next_pass)
+	_made = live
 
 
 func _node(mesh: Mesh, m: Material) -> MeshInstance3D:
@@ -124,10 +148,14 @@ func _calm(what: String, c: Color, gap: float) -> Color:
 	return Color(c.lerp(Color("e6def2"), 0.18), c.a * 0.8 / (1.0 + 0.45 * maxf(0.0, _heat - 1.5)))
 
 
-func ring(at: Vector3, r: float, c: Color, life: float = 0.4, on_ground: bool = true) -> void:
+# "Softer lights" halves wide rings, but never a warning: a cue passed by the caller, or any strong red-orange ring (boss telegraphs use their blood colour).
+func ring(at: Vector3, r: float, c: Color, life: float = 0.4, on_ground: bool = true, cue: bool = false) -> void:
 	if sharing and _shared.size() < 5:
 		_shared.append([at, r, c, life])
+	var warns: bool = cue or c.s > 0.45 and (c.h < 0.11 or c.h > 0.93)
 	c = _calm("ring%d %s" % [int(r), c.to_html(false)], c, 0.28)
+	if r > 6.0 and Options.get_value("calm") and not warns:
+		c.a *= 0.5
 	if c.a > 0.03:
 		_flat(1, at, r, c, life, 0.0, -1.0, on_ground)
 

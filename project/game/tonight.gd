@@ -3,6 +3,11 @@ extends RefCounted
 
 
 
+const DICE_HALF_WIN: float = 0.45
+const DICE_HALF_PAYS: float = 2.0
+const DICE_ALL_WIN: float = 0.25
+const DICE_ALL_PAYS: float = 3.5
+
 signal asks(page: String)
 
 var run: Run
@@ -18,6 +23,9 @@ var doors: int = 0
 var bells: int = 0
 var day: String = ""
 var twists: PackedStringArray = []
+var strange: String = ""
+var custom: int = 0
+var final_score: int = -1
 var quick: float = 1.0
 var _more: int = 0
 var _exam: PackedInt32Array = []
@@ -125,7 +133,7 @@ func make_wish(i: int) -> void:
 			var some: Array = Db.GADGETS.filter(func(g: Dictionary) -> bool: return Edition.has_gadget(g["id"]))
 			var g: Dictionary = some[rng.randi() % some.size()]
 			run.gadget.take(g["id"])
-			run.shouted.emit(g["name"], "%s. Use it with %s" % [g["what"], LocalInput.name_of("gadget")])
+			run.noted.emit("g_" + str(g["id"]), g["name"], "%s. Use it with %s" % [g["what"], LocalInput.name_of("gadget")])
 		"second": _weapon()
 		"legend":
 			run.extra += Db.MOOD_MIN * 60.0 / float(run.level_def["pace"])
@@ -294,8 +302,8 @@ func _do(what: String, i: int) -> String:
 		"dice 0", "dice 1":
 			var all: bool = i == 1
 			var bet: float = floorf(run.coins * (1.0 if all else 0.5))
-			if rng.randf() < (0.4 if all else 0.5):
-				var won: float = bet * (4.0 if all else 3.0)
+			if rng.randf() < (DICE_ALL_WIN if all else DICE_HALF_WIN):
+				var won: float = bet * (DICE_ALL_PAYS if all else DICE_HALF_PAYS)
 				run.coins += won - bet
 				Sfx.play("coin", 1.0, 0.0)
 				return "You win! They push %d coins across the table." % won
@@ -434,7 +442,7 @@ func ring(at: Vector3) -> void:
 
 
 func boss_hp() -> float:
-	return rule("boss") * (1.0 + Nights.BELL_HP * bells)
+	return rule("boss") * (1.0 + Nights.BELL_HP * bells) * preload("res://game/assist.gd").boss_hp_mul(run)
 func boss_dmg() -> float:
 	return 1.0 + Nights.BELL_DMG * bells
 
@@ -466,4 +474,14 @@ func lines() -> Array:
 
 
 func score() -> int:
+	return final_score if final_score >= 0 else score_now()
+
+
+func ended_route() -> void:
+	if final_score < 0 and run.loops == 0 and not day.is_empty():
+		final_score = score_now() + 2000
+		print("DAILY score final %d" % final_score)
+
+
+func score_now() -> int:
 	return run.kills * 2 + run.boss_kills * 1500 + (run.trail.size() - 1 + run.loops * 4) * 1000 + run.level * 25

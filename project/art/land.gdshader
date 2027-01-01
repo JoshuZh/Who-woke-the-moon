@@ -17,7 +17,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && window(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, 2.5)) discard;
+	if (!IN_SHADOW_PASS && prop_window(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, 2.8)) discard;          // rocks and arches fade down to your feet too
 	if (length(VERTEX) < 2.6 && sieve(FRAGCOORD.xy) > (length(VERTEX) - 0.9) / 1.7) discard;      // never a wall in your face
 	vec3 V = normalize(VIEW), shine;
 	NORMAL = facet(VERTEX, V, normalize(NORMAL), 0.8);

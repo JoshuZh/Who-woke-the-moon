@@ -8,7 +8,7 @@ extends RefCounted
 
 
 const WISHES: Array[Dictionary] = [
-	{"id": "pillow", "pic": "wishstar", "name": "Something Under the Pillow", "what": "Start with a green item, or better", "demo": true},
+	{"id": "pillow", "pic": "wishstar", "name": "Something Under the Pillow", "what": "Start with an Uncommon item, or better", "demo": true},
 	{"id": "pocket", "pic": "piggy", "name": "Coins in Your Pyjamas", "what": "Enough coins for four chests", "demo": true},
 	{"id": "breakfast", "pic": "lunch", "name": "Midnight Breakfast", "what": "+35 health, and you heal faster", "add": {"hp": 35.0, "regen": 0.3}, "demo": true},
 	{"id": "headstart", "pic": "goldstars", "name": "Two Pages Ahead", "what": "Pick two level-up cards right away", "solo": true},
@@ -16,11 +16,11 @@ const WISHES: Array[Dictionary] = [
 	{"id": "slippers", "pic": "wellies", "name": "Good Shoes", "what": "+1 jump and +7% speed", "add": {"jumps": 1.0, "speed": 0.65}, "demo": true},
 	{"id": "second", "pic": "spoonpic", "name": "One for Each Hand", "what": "Start with a second weapon", "demo": true},
 	{"id": "lucky", "pic": "clover", "name": "Born on a Sunday", "what": "+25% luck", "add": {"luck": 0.25}},
-	{"id": "legend", "pic": "crown", "name": "Borrowed Crown", "what": "Start with an orange item", "catch": "The moon starts one step more awake", "solo": true},
+	{"id": "legend", "pic": "crown", "name": "Borrowed Crown", "what": "Start with a Legendary item", "catch": "The moon starts one step more awake", "solo": true},
 	{"id": "secret", "pic": "contract", "name": "A Heavy Secret", "what": "Start with one of the devil's strong items", "catch": "It is cursed, like all of them"},
 	{"id": "glass", "pic": "crackedmirror", "name": "Glass Dream", "what": "+45% damage", "catch": "40% less health", "mul": {"dmg": 1.45, "hp": 0.6}, "demo": true},
 	{"id": "swap", "pic": "vacuum", "name": "Wrong Suitcase", "what": "Start with two weapons, picked by chance", "catch": "You leave your own weapon at home"},
-	{"id": "early", "pic": "eggtimer", "name": "Early Bird Offer", "what": "Start with two blue items", "catch": "A third fewer coins, all night", "mul": {"coins": 0.67}},
+	{"id": "early", "pic": "eggtimer", "name": "Early Bird Offer", "what": "Start with two Rare items", "catch": "A third fewer coins, all night", "mul": {"coins": 0.67}},
 	{"id": "supper", "pic": "dentures", "name": "Bed Without Supper", "what": "Start with four plain items", "catch": "20% less health", "mul": {"hp": 0.8}, "demo": true},
 ]
 
@@ -29,21 +29,21 @@ const WISHES: Array[Dictionary] = [
 
 const VISITS: Array[Dictionary] = [
 	{"id": "tooth", "pic": "dentures", "name": "The Tooth Fairy's Assistant", "words": "\"I am new,\" whispers the fairy, \"and I am behind on my teeth. Can you spare one?\" She already has the pliers out.", "demo": true,
-		"do": [["Sell a small tooth", "Plenty of coins, but 8 less health tonight"], ["Sell a big tooth", "A blue item, but 20 less health tonight"], ["Keep your mouth shut", "She shares her biscuit. Heals you a little"]]},
+		"do": [["Sell a small tooth", "Plenty of coins, but 8 less health tonight"], ["Sell a big tooth", "A Rare item, but 20 less health tonight"], ["Keep your mouth shut", "She shares her biscuit. Heals you a little"]]},
 	{"id": "crying", "pic": "wardrobe", "name": "Somebody Is Crying in There", "words": "A huge monster is hiding in a wardrobe, crying. It is afraid of children.", "demo": true,
 		"do": [["Give it a present", "It takes your worst item and gives you a better one"], ["Sing it a song", "It hums along. Your skills recharge 15% faster tonight"], ["Close the door gently", "It needs a moment"]]},
 	{"id": "mirror", "pic": "handmirror", "name": "The Other Bathroom", "words": "The you in the mirror carries the same items as you, and holds one out.",
 		"do": [["Take it", "A copy of one of your items. The noise wakes the moon a little"], ["Break the mirror", "+12% damage tonight, but 10% less luck"], ["Wave and leave", "They wave first"]]},
 	{"id": "dice", "pic": "g_dice", "name": "The Sandman's Card Table", "words": "Three sandmen are playing cards. One of them pulls out a chair for you.", "demo": true,
-		"do": [["Bet half your coins", "Like flipping a coin: win, and they come back as three times as many"], ["Bet everything", "You will probably lose. Win, and you get four times as much"], ["Do not play", "Keep your coins"]]},
+		"do": [["Bet half your coins", "Like flipping a coin: win, and they come back doubled"], ["Bet everything", "You will probably lose. Win, and they come back three and a half times over"], ["Do not play", "Keep your coins"]]},
 	{"id": "soup", "pic": "kettle", "name": "Midnight Soup", "words": "A big pot of soup, and nobody around. It smells good. Mostly.",
 		"do": [["Eat it all", "Probably makes you stronger tonight. It might be off, though"], ["Take one sip", "Heals half your health"], ["Put the lid back on", "The pot grumbles"]]},
 	{"id": "clock", "pic": "oldtock", "name": "The Stopped Clock", "words": "The big clock in the hall has stopped. Its hands are easy to move.",
 		"do": [["Turn it back", "The moon gets a minute sleepier. It costs you a quarter of your health"], ["Turn it forward", "The moon wakes a minute sooner, and the cuckoo brings 3 good items. Pick one"], ["Leave it alone", "Still ten past three"]]},
 	{"id": "party", "pic": "buttondoll", "name": "The Tea Party", "words": "Six teddies sit round a table with one empty chair. They have waited a very long time for a guest.", "solo": true,
-		"do": [["\"I am not hungry\"", "They attack! Beat them and take the blue item they were guarding, or something better"], ["Sit down and have tea", "Heals you completely, but they pick your pocket: a third of your coins"], ["Walk out backwards", "They watch you go"]]},
+		"do": [["\"I am not hungry\"", "They attack! Beat them and take the Rare item they were guarding, or something better"], ["Sit down and have tea", "Heals you completely, but they pick your pocket: a third of your coins"], ["Walk out backwards", "They watch you go"]]},
 	{"id": "lost", "pic": "hamper", "name": "Lost Property", "words": "The lost property office. A moth sits behind the desk, with shelves full of things that nobody came back for.",
-		"do": [["Hand something in", "Swap your worst item for two others of the same colour"], ["\"That umbrella is mine!\"", "It is not. Take a green item, and the moon wakes up a little"], ["Just looking", "The moth writes that down"]]},
+		"do": [["Hand something in", "Swap your worst item for two others of the same rarity"], ["\"That umbrella is mine!\"", "It is not. Take an Uncommon item, and the moon wakes up a little"], ["Just looking", "The moth writes that down"]]},
 	{"id": "barber", "pic": "cutlery", "name": "The Night Barber", "words": "A barber's chair and a very big pair of scissors. \"What will it be?\"",
 		"do": [["\"Short, please\"", "Lighter: +9% speed tonight, but 6 less armour"], ["\"Big and curly\"", "Like a helmet: +12 armour tonight, but 4% less speed"], ["\"Just a trim\"", "+10 health tonight"]]},
 	{"id": "busker", "pic": "thief", "name": "Three Mice and a Fiddle", "words": "Three mice with a fiddle stop playing and look at their empty hat.",
@@ -51,8 +51,8 @@ const VISITS: Array[Dictionary] = [
 	{"id": "parcel", "pic": "stork", "name": "A Parcel for Nobody", "words": "A parcel with your address and somebody else's name. It is ticking.", "demo": true,
 		"do": [["Open it", "Probably two items. Possibly a bomb"], ["Send it back", "The post office pays you some coins"], ["Leave it", "It ticks sadly"]]},
 	{"id": "exam", "pic": "nightowl", "name": "The Exam You Did Not Study For", "words": "You are back at school in your pyjamas, and the teacher is an owl. One question: \"How many bad dreams have you beaten tonight?\"",
-		"do": [["", "The right answer wins a blue item"], ["", "The right answer wins a blue item"], ["", "The right answer wins a blue item"]]},
-	{"id": "tomorrow", "pic": "twin", "name": "You, but Tomorrow", "words": "It is you, from tomorrow. \"Quick, I can not stay long. What do you want?\"", "solo": true,
+		"do": [["", "The right answer wins a Rare item"], ["", "The right answer wins a Rare item"], ["", "The right answer wins a Rare item"]]},
+	{"id": "tomorrow", "pic": "twin", "name": "You, but Tomorrow", "words": "It is you, from tomorrow. \"Quick, I cannot stay long. What do you want?\"", "solo": true,
 		"do": [["Ask for advice", "Pick two level-up cards"], ["Ask for their coat", "A shield of 10% of your health, all night"], ["Ask who wins", "They laugh, and it makes you feel better. Heals a third of your health"]]},
 	{"id": "moth", "pic": "moth", "name": "The Toll", "words": "A giant moth blocks the way. Its sign says: \"Pay here to jump higher.\"",
 		"do": [["Pay", "+1 jump tonight"], ["Let it chew your sleeve", "Either it likes you, for 10% more health tonight, or it bites, for a fifth of your health"], ["Turn round", "No coins, no jump"]], "costs": [2.5, 0.0, 0.0]},
@@ -96,6 +96,30 @@ const TWISTS: Array[Dictionary] = [
 	{"id": "duet", "pic": "handmirror", "name": "Two Hands", "what": "You can carry only two weapons. +60% damage", "arms": 2.0, "mul": {"dmg": 1.6}},
 ]
 const DAILY_ZS: int = 40
+const STRANGE_ZS: int = 150
+const STRANGE: Array[Dictionary] = [
+	{"id": "slipper", "name": "Glass Slipper", "hero": "ben", "wish": "glass", "twists": ["sugar", "legs"], "goal": 2, "line": "Everything breaks tonight, including you"},
+	{"id": "suitcase", "name": "Wrong Suitcase, Wrong Bed", "hero": "knight", "wish": "swap", "twists": ["duet", "rush"], "goal": 2, "line": "Two weapons you did not pack, and the whole town came along"},
+	{"id": "feather", "name": "Feather Pillow", "hero": "goose", "wish": "slippers", "twists": ["feather", "short"], "goal": 3, "line": "Up you go, and the moon is in a hurry"},
+	{"id": "snack", "name": "Bring a Snack", "hero": "nan", "wish": "supper", "twists": ["sale", "famous"], "goal": 2, "line": "Everybody important came, and it is all half price"},
+	{"id": "rang", "name": "Somebody Rang Twice", "hero": "bruno", "wish": "legend", "twists": ["bells", "glass"], "goal": 1, "line": "One boss, already angry, and one punch is all you get"},
+	{"id": "pocket", "name": "Empty Pockets", "hero": "raccoon", "wish": "early", "twists": ["sale", "rush"], "goal": 2, "line": "Cheap things, a crowd, and never enough coins"},
+	{"id": "shift", "name": "Night Shift", "hero": "toot", "wish": "headstart", "twists": ["short", "famous"], "goal": 3, "line": "No brakes, no time, and lots of very important passengers"},
+	{"id": "hands", "name": "Two Left Hands", "hero": "bill", "wish": "second", "twists": ["duet", "sugar"], "goal": 2, "line": "Two weapons, two hands, and skills that never stop"},
+	{"id": "croak", "name": "Loud Night", "hero": "frog", "wish": "slippers", "twists": ["legs", "rush"], "goal": 2, "line": "Big jumps, and the whole pond came to watch"},
+	{"id": "gil", "name": "Deep End", "hero": "fish", "wish": "pocket", "twists": ["sale", "famous"], "goal": 2, "line": "Everything is cheap, and everybody important is here"},
+	{"id": "monday", "name": "Five More Minutes", "hero": "sloth", "wish": "breakfast", "twists": ["short", "bells"], "goal": 2, "line": "The moon is in a hurry, and the boss is already cross"},
+	{"id": "dot", "name": "Lucky Dig", "hero": "mole", "wish": "lucky", "twists": ["sugar", "rush"], "goal": 2, "line": "Skills all night, and a crowd to use them on"},
+	{"id": "octo", "name": "Eight Hands", "hero": "octo", "wish": "second", "twists": ["duet", "famous"], "goal": 2, "line": "Two weapons only, and every foe thinks it is special"},
+	{"id": "shep", "name": "Counting Sheep", "hero": "shep", "wish": "pillow", "twists": ["rush", "short"], "goal": 3, "line": "Too many sheep, and too little night"},
+	{"id": "wick", "name": "Last Candle", "hero": "wick", "wish": "glass", "twists": ["glass", "legs"], "goal": 1, "line": "Everything burns tonight, including you"},
+	{"id": "tuck", "name": "Slow and Steady", "hero": "tuck", "wish": "supper", "twists": ["feather", "sale"], "goal": 3, "line": "Light as a feather, and everything half price"},
+]
+
+
+static func strange(id: String) -> Dictionary:
+	var i: int = Db.at(STRANGE, id)
+	return STRANGE[i] if i >= 0 else {}
 
 
 static func wish(id: String) -> Dictionary:
@@ -109,12 +133,13 @@ static func level(i: int) -> Dictionary:
 	if i < Db.LEVELS.size():
 		return Db.LEVELS[maxi(0, i)]
 	var n: int = mini(i - Db.LEVELS.size() + 1, RUNGS.size())
-	var d: Dictionary = Db.LEVELS[1].duplicate()
+	var d: Dictionary = Db.LEVELS[2].duplicate()
+	d.erase("first")
 	d["id"] = "sleepless"
 	d["rung"] = n
 	d["name"] = "Sleepless %d" % n
 	d["what"] = RUNGS[n - 1]["what"] + ("" if n == 1 else ". And the %d before it" % (n - 1) if n > 2 else ". And the one before it")
-	d["zs"] = 1.0 + 0.15 + RUNG_ZS * n
+	d["zs"] = float(Db.LEVELS[2]["zs"]) + RUNG_ZS * n
 	return d
 
 

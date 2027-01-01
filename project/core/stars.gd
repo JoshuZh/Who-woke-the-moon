@@ -6,10 +6,10 @@ extends RefCounted
 
 
 const PAGES: Array = [
-	["In Bed", "Once upon a night, the moon could not sleep, so somebody had to stay up with it.", "back", ["pillow", "clock", "slipper", "piggy", "book", "owl"]],
-	["Under the Bed", "There was a monster down there. It only wanted to know who was making all that noise.", "back2", ["monster", "musicbox", "horse", "teddy"]],
+	["In Bed", "Once upon a night, somebody rang a gong and the moon woke up. So somebody had to stay up with her.", "back", ["pillow", "clock", "slipper", "piggy", "book", "owl"]],
+	["Under the Bed", "There was somebody down there. It had seen everything, and was waiting for someone to ask.", "back2", ["monster", "musicbox", "horse", "teddy"]],
 	["Out of the Window", "So they all climbed out and followed the noise. It was much further than it looked.", "back3", ["plane", "umbrella", "bicycle", "rooster"]],
-	["Up There", "It was the moon, humming to itself. Nobody had ever told it a story before.", "back4", ["whale", "crown", "lighthouse", "key"]],
+	["Up There", "It was the moon, wide awake and cross. Nobody had ever told her a bedtime story before.", "back4", ["whale", "crown", "lighthouse", "key"]],
 ]
 
 
@@ -67,14 +67,16 @@ const ALL: Dictionary = {
 	"jumps": ["slipper", "On the Bed, Again", "1 more jump", 1, 800, Vector2(330, 22), "pogo", ["jump"], "jumps", 1.0],
 
 	"coins": ["piggy", "Pocket Money", "+6% coins", 5, 20, Vector2(44, 134), "piggybank", ["", "luck", "skip"], "coins", 0.06],
-	"luck": ["piggy", "Heads Up Penny", "+4% luck", 5, 30, Vector2(104, 48), "penny", ["coins", "f_coins"], "luck", 0.04],
-	"skip": ["piggy", "Sleep On It", "+1 skip a night", 5, 25, Vector2(126, 216), "bookmark", ["coins", "cheap", "f_skip"], "", 0.0],
+	"luck": ["piggy", "Heads Up Penny", "+4% luck", 5, 30, Vector2(104, 48), "penny", ["coins", "f_coins", "f_banish"], "luck", 0.04],
+	"skip": ["piggy", "Sleep On It", "+1 skip a night", 5, 25, Vector2(126, 216), "bookmark", ["coins", "cheap", "f_skip", "redeal"], "", 0.0],
 	"cheap": ["piggy", "Good Haggler", "Chests cost 4% less", 3, 60, Vector2(262, 216), "coupon", ["skip", "f_luck"], "", 0.0],
 	"purse": ["piggy", "Under the Mattress", "Start the night with 8 coins", 3, 25, Vector2(204, 12), "receipt", ["f_coins"], "", 0.0],
 	"zs": ["piggy", "Interest", "Every night pays 5% more Zs", 3, 70, Vector2(292, 66), "zed", ["f_coins", "f_luck"], "", 0.0],
 	"f_coins": ["piggy", "On the House", "The first chest of every place is free", 1, 240, Vector2(200, 58), "chest", ["luck", "purse", "zs"], "", 0.0],
-	"f_luck": ["piggy", "Blue Ribbon", "The first chest holds something blue", 1, 300, Vector2(332, 122), "goldstars", ["zs", "cheap"], "", 0.0],
+	"f_luck": ["piggy", "Blue Ribbon", "The first chest holds something Rare", 1, 300, Vector2(332, 122), "goldstars", ["zs", "cheap"], "", 0.0],
 	"f_skip": ["piggy", "Beauty Sleep", "Skipping a card also heals you", 1, 160, Vector2(196, 138), "snooze", ["skip"], "", 0.0],
+	"redeal": ["piggy", "Shuffle", "+1 reroll a night", 3, 30, Vector2(52, 214), "magicball", ["skip"], "", 0.0],
+	"f_banish": ["piggy", "Never Again", "+1 banish a night", 1, 220, Vector2(40, 60), "handmirror", ["luck"], "", 0.0],
 
 	"xp": ["book", "Night School", "+4% experience", 5, 35, Vector2(160, 152), "pencil", ["", "dur", "pspeed"], "xp", 0.04],
 	"dur": ["book", "Long Story", "+5% duration", 3, 30, Vector2(24, 130), "lavalamp", ["xp", "gadget"], "dur", 0.05],
@@ -86,7 +88,7 @@ const ALL: Dictionary = {
 	"sleeper": ["owl", "Tiptoe", "+10% damage to foes that sleep", 4, 30, Vector2(160, 20), "slippers", ["", "liar", "nap"], "", 0.0],
 	"liar": ["owl", "Good Excuse", "Being caught hurts a quarter less", 2, 45, Vector2(96, 28), "handmirror", ["sleeper", "yawn"], "", 0.0],
 	"nap": ["owl", "Power Nap", "Lying still heals 25% more", 3, 30, Vector2(224, 28), "teddy", ["sleeper", "back"], "", 0.0],
-	"yawn": ["owl", "It Yawns First", "The moon warns you 0.5 seconds longer", 2, 40, Vector2(66, 118), "whistle", ["liar", "f_owl"], "", 0.0],
+	"yawn": ["owl", "She Yawns First", "The moon warns you 0.5 seconds longer", 2, 40, Vector2(66, 118), "whistle", ["liar", "f_owl"], "", 0.0],
 	"back": ["owl", "Back to Sleep", "Being caught does not wake the moon any further", 1, 220, Vector2(254, 118), "cheese", ["nap", "f_owl"], "", 0.0],
 	"f_owl": ["owl", "Who, Me?", "Once in every place, the moon does not see you", 1, 350, Vector2(160, 104), "shades", ["yawn", "back"], "", 0.0],
 
@@ -175,7 +177,7 @@ const ALL: Dictionary = {
 	"rocks": ["lighthouse", "Solid Rock", "+5 armour", 4, 75, Vector2(100, 216), "bedknob", ["door"], "armor", 5.0],
 	"stairs": ["lighthouse", "200 Steps", "A shield of 4% of your health", 3, 70, Vector2(186, 142), "torch", ["door", "lamp"], "shield", 0.04],
 	"lamp": ["lighthouse", "The Big Lamp", "+15% damage to foes that sleep", 3, 75, Vector2(186, 58), "nightlight", ["stairs", "beam", "beam2"], "", 0.0],
-	"beam": ["lighthouse", "Its Turn to Look", "After the moon has looked, you hit 30% harder for 12 seconds", 1, 1100, Vector2(66, 60), "monocle", ["lamp"], "", 0.0],
+	"beam": ["lighthouse", "Her Turn to Look", "After the moon has looked, you hit 30% harder for 12 seconds", 1, 1100, Vector2(66, 60), "monocle", ["lamp"], "", 0.0],
 	"beam2": ["lighthouse", "Old Friends", "Being caught by the moon does not hurt any more", 1, 900, Vector2(310, 60), "moonasleep", ["lamp"], "", 0.0],
 
 	"ringk": ["key", "On a String", "+6% experience", 4, 80, Vector2(28, 122), "moonkey", ["", "eye", "eye2"], "xp", 0.06],
@@ -196,7 +198,7 @@ static func page(id: String) -> int:
 
 
 static func opened(k: int, mine: Dictionary) -> bool:
-	return k == 0 or not Edition.demo() and opened(k - 1, mine) and count(k - 1, mine).x * 2 >= count(k - 1, mine).y
+	return k == 0 or not Edition.demo() and opened(k - 1, mine) and count(k - 1, mine).x * 5 >= count(k - 1, mine).y * 2
 static func done(k: int, mine: Dictionary) -> bool:
 	return (PAGES[k][3] as Array).all(func(f: String) -> bool: return of(f).all(func(id: String) -> bool: return int(mine.get(id, 0)) >= steps(id)))
 

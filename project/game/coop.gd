@@ -8,15 +8,16 @@ signal room_changed
 signal begin_(how: Dictionary)
 signal lost(why: String)
 
-const VERSION: String = "16"
+const VERSION: String = "17"
 
 const BEAT: float = 1.0 / 15.0
-const PICKING: float = 25.0
+const PICKING: float = 10.0
 const WAKE: float = 2.5
 const NEAR: float = 3.4
 const NAP: float = 8.0
 const SHARE: float = 1.0
-const SAFE: float = 6.0
+const CHAIN_SAFE: float = 12.0
+const SAFE: float = CHAIN_SAFE
 const BLAME: float = 10.0
 
 
@@ -37,6 +38,8 @@ var leaving: float = 0.0
 var going: String = ""
 var _pick_t: float = 0.0
 var _pick_n: int = 0
+var _page_t: float = 0.0
+var _pend_was: int = 0
 var _beat: float = 0.0
 var _prey_t: float = 0.0
 var _earned: float = 0.0
@@ -282,22 +285,30 @@ func detach() -> void:
 
 
 
+var _closed_t: float = 99.0
+
 func _picking(dt: float) -> void:
-	var now: int = run.offers.hash() if not run.offers.is_empty() else 0
-	if now != _pick_n or now == 0:
-		_pick_n = now
-		_pick_t = 0.0
+	if run.pending < _pend_was:
+		_page_t = 0.0
+	_pend_was = run.pending
+	if run.offers.is_empty():
+		_closed_t += dt
+		if _closed_t >= 1.0:
+			_pick_t = 0.0
+			_page_t = 0.0
 		return
+	_closed_t = 0.0
 	_pick_t += dt
-	if _pick_t < SAFE:
+	_page_t += dt
+	if _pick_t < CHAIN_SAFE:
 		run.hero.cover(Ward.AFTER)
-	if _pick_t > PICKING:
-		_pick_t = 0.0
-		run.pick_for_me()
+	if _page_t > PICKING:
+		_page_t = 0.0
+		run.pick_for_me(true)
 
 
 func pick_left() -> float:
-	return maxf(0.0, PICKING - _pick_t)
+	return maxf(0.0, PICKING - _page_t)
 
 
 func step(dt: float) -> void:
@@ -597,6 +608,7 @@ func on_down(from: int) -> void:
 		return
 	_dead[from] = true
 	if from != me and count() > 1:
+		Sfx.friend_down()
 		run.shouted.emit("%s nodded off" % players[from]["name"], "Stand next to them to wake them")
 	_all_down()
 
@@ -628,12 +640,15 @@ func _wake(dt: float) -> void:
 	if who == 0:
 		waking = maxf(0.0, waking - dt * 2.0)
 		return
+	if waking >= 0.0 and int(waking / 0.3) != int((waking + dt) / 0.3):
+		Sfx.climb("tick", int(waking / WAKE * 8.0), -6.0, 7)
 	waking += dt
 	(mates[who] as Mate).stirring = waking / WAKE
 	run.prompt = "Waking %s...  %d%%" % [players[who]["name"], clampi(int(waking / WAKE * 100.0), 0, 99)]
 	run.prompt_ok = true
 	if waking >= WAKE:
 		waking = -1.0
+		Sfx.play("choir2", Sfx.tuned(), -4.0)
 		wakes += 1
 		run.heard.emit("wake", wakes)
 		_tell(1, "woke", [who])

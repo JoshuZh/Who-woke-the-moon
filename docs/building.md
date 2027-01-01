@@ -39,10 +39,10 @@ Before each release, update the version in three places: `config/version` in `pr
 Builds are never committed. They go on the Releases page:
 
 1. On the repository page, open **Releases > Draft a new release**.
-2. Under **Choose a tag**, type `v3.6.0` (the new version) and choose **Create new tag on publish**. Target: `main`.
-3. Title: `Who Woke the Moon? 3.6.0`.
-4. Paste the text of [`docs/releases/v3.6.0.md`](releases/v3.6.0.md) into the description.
-5. Drag `WhoWokeTheMoon-3.6.0-windows.zip` into the files box and wait for it to upload.
+2. Under **Choose a tag**, type `v3.7.0` (the new version) and choose **Create new tag on publish**. Target: `main`.
+3. Title: `Who Woke the Moon? 3.7.0`.
+4. Paste the text of [`docs/releases/v3.7.0.md`](releases/v3.7.0.md) into the description.
+5. Drag `WhoWokeTheMoon-3.7.0-windows.zip` into the files box and wait for it to upload.
 6. Click **Publish release**.
 
 The **Download** link on the front page always points to the newest release.

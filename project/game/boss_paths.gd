@@ -92,7 +92,7 @@ func _jack(_dt: float, to: Vector3, d: Vector3) -> void:
 		"hop":
 			if t <= 0.0:
 				n += 1
-				var hang: float = 1.05
+				var hang: float = 1.2
 				var far: Vector3 = (soon(hang * 0.8) - at).limit_length(20.0)
 				_go(Vector3(far.x / hang, 26.0 * hang * 0.5, far.z / hang), d, 2)
 				mark(at + far, 5.5, hang, 0.0, 0.0, 0)
@@ -102,10 +102,10 @@ func _jack(_dt: float, to: Vector3, d: Vector3) -> void:
 			if n < 9:
 				if t <= 0.0:
 					n += 1
-					t = 0.3 - n * 0.022
+					t = 0.31 - n * 0.022
 					Sfx.play_at("coin", at, 0.7 + n * 0.09, -2.0)
-					if n == 2:
-						mark(at, 10.5, 1.55, 0.0, dmg(1.1), 0)
+					if n == 1:
+						mark(at, 10.5, 1.8 / PACE, 0.0, dmg(1.1), 0)
 			elif t <= 0.0:
 				Sfx.play_at("boing", at, 0.6, 5.0)
 				run.shake(0.8)
@@ -164,7 +164,7 @@ func _fridge(dt: float, to: Vector3, d: Vector3) -> void:
 				_side = Vector3(1.0 if run.rng.randf() < 0.5 else -1.0, 0, 0)
 				Sfx.play_at("roar", at, 1.3, 3.0)
 				for k: int in 6:
-					horde.zone(at + d * (3.0 + k * 3.2), 1.6 + k * 0.35, 0.95, 0.0, 0.0, 2)
+					run.zone(at + d * (3.0 + k * 3.2), 1.6 + k * 0.35, 0.95, 0.0, 0.0, 2)
 			var turn: float = beam_a - _side.x * 1.0 + _side.x * maxf(0.0, n - 1) * 0.052
 			_go(Vector3.ZERO, Vector3(sin(turn), 0, cos(turn)), 1)
 			if n > 0 and t <= 0.0:
@@ -199,7 +199,7 @@ func _fridge(dt: float, to: Vector3, d: Vector3) -> void:
 				burn -= dt
 				if burn <= 0.0:
 					burn = 0.2
-					mark(at, 2.7, 0.4 * WARN, 5.0, dmg(0.4), 3)
+					mark(at, 2.7, 0.72 * WARN, 5.0, dmg(0.4), 3)
 				if t < -2.6 - phase * 0.6:
 					_done(1.7)
 		"doors":
@@ -348,9 +348,9 @@ func _sock(dt: float, to: Vector3, d: Vector3) -> void:
 						horde.burst(at + Vector3(0, 0.3, 0), 0, 4, 4.0, Color("c89070"), 0.9, 0.5)
 					if t <= 0.0:
 						n = 3
-						t = 0.85
+						t = 1.1
 						_go(Vector3.ZERO, d)
-						mark(at, 5.4, 0.85 / PACE, 0.0, dmg(1.1), 0)
+						mark(at, 5.4, 1.1 / PACE, 0.0, dmg(1.1), 0)
 				3:
 					_go(Vector3.ZERO, d)
 					horde.foe_sink(id, 7.0)
@@ -467,6 +467,7 @@ func _sun(dt: float, to: Vector3, d: Vector3) -> void:
 				beam_a -= dt * PACE * (0.62 + phase * 0.1)
 				glare = 0.1
 				n += 1
+				run.beam_now("beams", at, range(_arms()).map(func(k: int) -> float: return beam_a + TAU * k / _arms()), 1.3, 46.0, - PACE * (0.62 + phase * 0.1))
 				if n % 4 == 0:
 					for k: int in _arms():
 						if _touched(beam_a + TAU * k / _arms()):
@@ -532,7 +533,7 @@ func _open_shades() -> void:
 		p = World.within(p, 12.0)
 		p.y = horde.ground(p.x, p.z)
 		shades.append(p)
-		horde.zone(p, SHADE, 2.7 / PACE, 1.5 / PACE, 0.0, 4)
+		run.zone(p, SHADE, 2.7 / PACE, 1.5 / PACE, 0.0, 4)
 		var m: MeshInstance3D = World.single("parasol")
 		m.position = p
 		run.add_child(m)

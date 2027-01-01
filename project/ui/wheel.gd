@@ -69,7 +69,7 @@ func fresh() -> void:
 		var on: bool = i == posmod(to, ids.size())
 		var mine: bool = progress.heroes.has(ids[i])
 		pic.modulate = Color.WHITE if mine else Color(0.5, 0.43, 0.7) if Edition.has_hero(ids[i]) else Color(0.25, 0.2, 0.4)
-		l.text = "" if mine else "%d Zs" % d["cost"] if Edition.has_hero(ids[i]) else "Full game"
+		l.text = "" if mine else ("%d \u00B7 dare" % d["cost"] if d.has("dare") else "%d Zs" % d["cost"]) if Edition.has_hero(ids[i]) else "Full game"
 		l.add_theme_color_override("font_color", Kit.TEAL if progress.zs >= int(d["cost"]) else Kit.SOFT)
 		_tiles[i].add_theme_stylebox_override("normal", Kit.box(Color(0.13, 0.13, 0.27, 0.95), d["color"] if on else Kit.RIM, 4 if on else 2, 7, Vector2(6, 6)))
 	_place()

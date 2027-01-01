@@ -206,16 +206,28 @@ static func fill(r: int) -> Color:
 
 
 static func dots(parent: Node, rare: int) -> void:
-	if rare < 0 or rare > 3 or not Options.get_value("dots"):
+	if rare < 0 or rare > 6 or not Options.get_value("dots"):
 		return
 	var c: = Control.new()
-	c.custom_minimum_size = Vector2(15.0 * (rare + 1), 16)
+	c.custom_minimum_size = Vector2(15.0 * (rare + 1) if rare <= 3 else 17.0, 16)
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.draw.connect(func() -> void:
-		for k: int in rare + 1:
-			var m: = Vector2(7.0 + 15.0 * k, 8)
-			c.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -7), m + Vector2(6, 0), m + Vector2(0, 7), m + Vector2(-6, 0)]), Db.RARITY_COLOR[rare]))
+		var col: Color = Db.RARITY_COLOR[rare]
+		var m: = Vector2(8, 8)
+		if rare == 4:
+			var star: = PackedVector2Array()
+			for k: int in 10:
+				star.append(m + Vector2.UP.rotated(k * PI / 5.0) * (8.0 if k % 2 == 0 else 3.6))
+			c.draw_colored_polygon(star, col)
+		elif rare == 5:
+			c.draw_colored_polygon(PackedVector2Array([m + Vector2(-7, -6), m + Vector2(7, -6), m + Vector2(0, 7)]), col)
+		elif rare == 6:
+			c.draw_arc(m, 5.5, 0, TAU, 20, col, 3.0)
+		else:
+			for k: int in rare + 1:
+				var at: = Vector2(7.0 + 15.0 * k, 8)
+				c.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -7), at + Vector2(6, 0), at + Vector2(0, 7), at + Vector2(-6, 0)]), col))
 	parent.add_child(c)
 
 
@@ -235,7 +247,8 @@ static func icon(parent: Node, id: String, size: float = 48.0) -> TextureRect:
 static func pic(id: String) -> Texture2D:
 	var file: String = {"crackers": "cracker", "spoon": "spoonpic", "banana": "bananas"}.get(id, id)
 	if not _pics.has(file):
-		_pics[file] = load("res://art/ui/icons/%s.png" % file)
+		var i: int = Db.at(Db.ITEMS, id)
+		_pics[file] = load("res://art/ui/icons/%s.png" % (str(Db.ITEMS[i].get("pic", file)) if i >= 0 else file))
 	return _pics[file]
 
 
@@ -244,4 +257,12 @@ static func clock(t: float) -> String:
 
 
 static func many(n: float) -> String:
-	return "%.1fM" % (n / 1000000.0) if n >= 1000000.0 else "%.1fk" % (n / 1000.0) if n >= 10000.0 else str(int(n))
+	if n >= 999950000000.0:
+		return "%.1fT" % (n / 1.0e12)
+	if n >= 999950000.0:
+		return "%.1fB" % (n / 1.0e9)
+	if n >= 999950.0:
+		return "%.1fM" % (n / 1.0e6)
+	if n >= 10000.0:
+		return "%.1fk" % (n / 1000.0)
+	return str(int(n))

@@ -23,6 +23,7 @@ uniform float walk_side = 0.09;                      // waddles
 uniform int habit = 0;                               // what it does while it waits
 uniform float tuck = 0.0;                            // curled up in the middle of a somersault
 uniform float line = 1.0;            // how thick the dark outline is
+uniform float foe_rim = 1.0;         // foes only: the dark edge and pale lip (0 off, 1 on, more for bosses)
 varying flat vec4 st;
 varying flat float shell;
 varying vec3 world;
@@ -286,7 +287,12 @@ void fragment() {
 #else
 	const float around = 1.3;
 #endif
+#ifdef SHOT
 	if ((hum > 0.0 || !one) && !IN_SHADOW_PASS && window(shell > 0.5 ? world + normalize(CAMERA_POSITION_WORLD - world) * 1.6 : world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, hum > 0.0 ? 2.5 + 2.5 * busy : around + 0.5 * busy)) discard;          // foes step aside too when they stand between you and yourself
+#else
+	if (!IN_SHADOW_PASS && hum > 0.0 && prop_window(shell > 0.5 ? world + normalize(CAMERA_POSITION_WORLD - world) * 1.6 : world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, 3.2 + 1.8 * busy)) discard;          // props fade down to your feet, so the ground round you shows
+	if (!IN_SHADOW_PASS && hum <= 0.0 && !one && window(shell > 0.5 ? world + normalize(CAMERA_POSITION_WORLD - world) * 1.6 : world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, around + 0.5 * busy)) discard;          // foes step aside too when they stand between you and yourself
+#endif
 #ifdef SHOT          // a big one close by turns to glass: still huge, with a solid rim, but you see the fight through it
 	{
 		float face = abs(dot(normalize(smooth_n), normalize(VIEW))), close = smoothstep(5.0, 2.0, length(VERTEX));
@@ -331,11 +337,18 @@ void fragment() {
 	}
 #endif
 	vec3 V = normalize(VIEW);
+	float fr = foe ? 1.0 - clamp(dot(normalize(NORMAL), V), 0.0, 1.0) : 0.0;          // foes get a dark edge and a pale lip on top, so they stand out from any ground
+	float edge_k = foe_rim * 1.25 * (elite > 0.5 ? 1.4 : 1.0);          // r4: a quarter stronger, so foes read against the Dunes sand
+	vec3 up_s = (INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz;
 	NORMAL = facet(VERTEX, V, normalize(NORMAL), 0.85);
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), V), 0.0, 1.0), 3.0);
 	vec3 up = (INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz;
 	ALBEDO = c * (1.0 - glow * 0.7);
 	EMISSION = c * (glow * 1.25 + (foe ? 0.13 : 0.0)) + step(0.45, rim) * rim_tint.rgb * 0.16 * (0.4 + 0.6 * clamp(up.y + 0.4, 0.0, 1.0)) + aura * (rim * 1.4 + 0.10) + vec3(1.0, 0.95, 0.9) * lit * 0.75 + mix(vec3(0.75, 0.05, 0.05), vec3(0.75, 0.6, 0.4), soon) * soon * 0.8;
+	if (foe && edge_k > 0.0) {
+		ALBEDO = mix(ALBEDO, ALBEDO * 0.35, smoothstep(0.55, 0.85, fr) * min(edge_k, 1.0));
+		EMISSION += vec3(0.95, 0.92, 1.0) * smoothstep(0.80, 0.97, fr) * 0.22 * edge_k * clamp(up_s.y + 0.3, 0.0, 1.0);
+	}
 	ROUGHNESS = 1.0;
 	if (shell > 0.5) { ALBEDO = vec3(0.0); EMISSION = mix(mix(ink.rgb, c * shade_tint.rgb, foe ? 0.10 : 0.35), aura, step(0.5, elite) * 0.8) + vec3(1.0) * lit * 0.6 + vec3(1.0, 0.12, 0.10) * step(0.001, soon); glow = 0.0;
 #ifdef SHOT          // yours have a light blue line round them, everything else a dark one

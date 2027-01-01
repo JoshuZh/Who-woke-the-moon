@@ -9,6 +9,9 @@ const PACE: float = 0.94
 const WARN: float = 1.08
 const CHAIN: float = 0.38
 const LEAD: float = 34.0
+const QUICK_FROM: float = 14.0
+const QUICK_MOST: float = 0.2
+const CUT: int = 64
 
 func hits() -> float:
 	return minf(1.28 if kind != 15 else 0.98, 0.64 + 0.15 * run.deep()) * (0.85 if run.deep() == 0 and float(run.level_def["dmg"]) > 1.1 else 1.0)
@@ -38,6 +41,8 @@ var glare: float = 0.0
 var chained: int = 0
 var _chain: bool = false
 var _flash: float = 0.0
+var _flash_at: float = -9.0
+var _phase_was: int = 0
 var _hp: float = 1.0
 var _center: Vector3
 var sky: BossSky
@@ -61,6 +66,7 @@ func _init(r: Run, k: int, where: Vector3) -> void:
 	run = r
 	horde = r.horde
 	kind = k
+	t = 4.0 if run.deep() <= 1 else 2.5
 	_center = where
 	var to: Vector3 = (run.prey_pos() - where)
 	to.y = 0.0
@@ -79,7 +85,7 @@ func _init(r: Run, k: int, where: Vector3) -> void:
 
 
 
-const HP_BY: PackedFloat32Array = [2600.0, 4200.0, 6200.0, 9500.0, 25000.0, 32000.0]
+const HP_BY: PackedFloat32Array = [2600.0, 4200.0, 6200.0, 14000.0, 32000.0, 42000.0]
 const DMG_BY: PackedFloat32Array = [22.0, 26.0, 30.0, 32.0, 34.0, 36.0]
 const STEADY: float = 0.03
 const HEALS: float = 0.4
@@ -196,14 +202,17 @@ func step(dt: float) -> void:
 		horde.foe_heal(id, - dt * 0.009)
 		if not _yawned:
 			_yawned = true
-			run.say("%s is getting tired" % f()["name"])
+			run.say("%s is getting tired" % Db.FOES[kind]["name"])
 	t -= dt * PACE
 	spin += dt * PACE
 	_room = minf(_room + STEADY * dt, STEADY * 3.0)
 	var now: float = hp()
 	if now < _hp:
-		_flash = 1.0
-		_room -= _hp - now
+		if _flash < 0.2 and run.time - _flash_at >= 0.33:
+			_flash = 1.0
+			_flash_at = run.time
+		if state != "dizzy":
+			_room -= _hp - now
 		if _room < 0.0:
 			if now > 0.0 and run.co == null:
 				horde.foe_heal(id, - _room * HEALS)
@@ -216,6 +225,9 @@ func step(dt: float) -> void:
 	_hp = now
 	if second == null:
 		phase = 0 if now > 0.66 else 1 if now > 0.33 else 2
+		if phase > _phase_was and not _guest() and _enter <= 0.0:
+			run.punch(50)
+		_phase_was = maxi(_phase_was, phase)
 	else:
 		phase = form + int(part() < 0.5)
 	_watch(dt)
@@ -267,7 +279,7 @@ func _watch(dt: float) -> void:
 		_bend = lerpf(_bend, 0.0, 1.0 - exp(- dt * 6.0))
 	_way = way
 	var near: bool = Vector2(run.prey_pos().x - at.x, run.prey_pos().z - at.z).length() < 48.0
-	_lap = clampf(_lap + (dt if fast > 14.0 and near else - dt * 1.5), 0.0, 4.0)
+	_lap = clampf(_lap + (dt if fast > 15.5 and near else - dt * 1.5), 0.0, 4.0)
 
 
 const TALL: int = 32
@@ -278,45 +290,78 @@ func wide() -> float:
 
 
 func mark(p: Vector3, r: float, delay: float, life: float, hurts: float, kind_: int) -> void:
-	horde.zone(p, r * wide(), delay, life, hurts, kind_ | (TALL if life < 0.6 else 0))
+	if hurts <= 0.0 and delay >= 0.5:
+		_ring = [p, r, run.time + delay]
+	elif hurts > 0.0 and delay <= 0.05:
+		if not _ring.is_empty() and absf(float(_ring[1]) - r) < 0.01 and float(_ring[2]) > run.time - 2.0 and float(_ring[2]) < run.time + 1.5:
+			p = _ring[0]
+			delay = maxf(delay, float(_ring[2]) - run.time)
+		else:
+			delay = Warn.REACT + r * wide() / Warn.slowest()
+		_ring = []
+	run.zone(p, r * wide(), delay, life, hurts, kind_ | (TALL if life < 0.6 else 0))
+	if run.time >= _marked:
+		_marked = run.time + 0.25
+		Warn.mark_sound(p, r * wide())
+		if run.warn != null:
+			run.warn.mark_sounds += 1
+
+
+var _marked: float = -9.0
+var _ring: Array = []
+const Warn = preload("res://game/warn.gd")
+
+
+func grace_left() -> float:
+	return maxf(0.0, t / PACE) if state == "wait" else 0.0
 
 
 
 func _swat(dt: float) -> void:
 	var h: Vector3 = run.prey_pos()
 	var up: float = h.y - horde.ground(h.x, h.z)
-	_aloft = clampf(_aloft + (dt if up > 3.2 else - dt * 2.0), 0.0, 3.0)
+	var solo_glide: bool = run.co == null and run.hero.gliding
 	_swats -= dt
-	if _guest() or _aloft < 0.55 or _swats > 0.0 or state == "wait":
+	if solo_glide and run.hero.v_flat() > 12.0:
+		_aloft = maxf(0.0, _aloft - dt * 2.0)
+		return
+	_aloft = clampf(_aloft + (dt * (0.5 if solo_glide else 1.0) if up > 4.0 else - dt * 2.0), 0.0, 3.0)
+	if _guest() or _aloft < 1.0 or _swats > 0.0 or state == "wait":
 		return
 	var secs: float = 0.72
 	_swats = (1.25 - phase * 0.2) * (1.6 if float(run.level_def["dmg"]) < 0.6 or run.deep() == 0 else 1.0)
 	var p: Vector3 = soon(secs, 0.95)
 	p.y = maxf(horde.ground(p.x, p.z) + 2.5, h.y + clampf(run.prey_vel().y * secs * 0.5, -5.0, 6.0) + 0.8)
-	horde.zone(p, 2.9 * wide(), secs * WARN, 0.0, dmg(0.7), sky.mark + BossSky.AIR)
+	run.zone(p, 2.9 * wide(), secs * WARN, 0.0, dmg(0.7), sky.mark + BossSky.AIR, true)
 	Sfx.play_at("whoosh", p, 1.4, -5.0)
 
 
 
 func quick() -> float:
 	var v: Vector3 = run.prey_vel()
-	return 1.0 + clampf((Vector2(v.x, v.z).length() - 11.0) / 26.0, 0.0, 0.75)
+	return 1.0 + clampf((Vector2(v.x, v.z).length() - QUICK_FROM) / 40.0, 0.0, QUICK_MOST)
 
 
 
 
 func _cut_off(dt: float) -> void:
 	_cut -= dt
-	if _guest() or _lap < 1.6 or _cut > 0.0 or state == "wait":
+	if _guest() or _lap < 3.0 or _cut > 0.0 or state == "wait":
 		return
-	_cut = 1.9 - phase * 0.3
+	_cut = 3.2 - phase * 0.4
+	run.volley += 1
+	if not run.loop_told:
+		run.loop_told = true
+		run.say("It is onto your loop! Change direction")
 	var secs: float = 0.85
 	var mid: Vector3 = soon(secs, 1.0)
 	var a: float = _way + _bend * secs
 	var side: = Vector3(cos(a), 0, - sin(a))
 	var open: float = 1.0 if run.rng.randf() < 0.5 else -1.0
 	for k: int in 4 + int(phase == 2):
-		horde.zone(mid + side * open * (k * 3.6 - 3.0), 2.3, secs * WARN, 0.0, dmg(0.75), sky.mark)
+		run.zone(mid + side * open * (k * 3.6 - 3.0), 2.3, secs * WARN, 0.0, dmg(0.75), sky.mark, true)
+		run.threats.back()["kind"] = sky.mark | CUT
+		run.threats.back()["volley"] = run.volley
 	Sfx.play_at("whoosh", mid, 1.2, -6.0)
 
 
@@ -346,6 +391,27 @@ func _fence(dt: float) -> void:
 
 
 func _go(v: Vector3, look: Vector3, s: int = 0) -> void:
+	var fast: float = Vector2(v.x, v.z).length()
+	var lunge: float = maxf(12.0, float(f()["speed"]) * PACE * 1.6)
+	if fast > lunge and _asked <= lunge and v.y < 0.5 and _enter <= 0.0 and not state.begins_with("sign_") and state != "dive":
+		_flash = 0.6
+		Sfx.play_at("warn", at, 0.8, -6.0)
+		horde.burst(at, 0, 8, 5.0, Color(1, 0.95, 0.88, 0.8), float(f()["radius"]) * 0.8, 0.35)
+		if not _guest():
+			_wind = run.time + Warn.LUNGE
+			_wind_t = t
+			var yaw: float = atan2(v.x, v.z)
+			var far: float = minf(fast * 0.8, 24.0)
+			var w: float = float(f()["radius"]) * 2.0
+			run.fx.lane(at, yaw, far, w, Warn.LUNGE + 0.1)
+			run.note_threat({"shape": "lane", "p": at, "yaw": yaw, "far": far, "r": w * 0.5 + 0.6, "fire": run.time + Warn.LUNGE, "until": run.time + Warn.LUNGE + 0.8, "hurts": 1.0, "kind": 0})
+			if run.warn != null:
+				run.warn.lunges += 1
+	_asked = fast
+	if run.time < _wind:
+		t = _wind_t
+		v = Vector3.ZERO
+		s = 1
 	var out: = Vector2(at.x, at.z)
 	var near: float = out.length() - (World.EDGE - RIM - 5.0)
 	if near > 0.0:
@@ -353,6 +419,11 @@ func _go(v: Vector3, look: Vector3, s: int = 0) -> void:
 		var off: float = maxf(0.0, v.x * way.x + v.z * way.y) * clampf(near / 5.0, 0.0, 1.0)
 		v -= Vector3(way.x, 0, way.y) * off
 	horde.foe_set(id, v, atan2(look.x, look.z), s)
+
+
+var _asked: float = 0.0
+var _wind: float = -9.0
+var _wind_t: float = 0.0
 
 
 
@@ -450,14 +521,14 @@ func _slope(from: Vector3) -> float:
 func _throw(from: Vector3, d: Vector3, speed: float, hurts: float, kind_: int, r: float, life: float) -> void:
 	speed *= quick()
 	r *= lerpf(1.0, wide(), 0.8)
-	horde.bolt(from, Vector3(d.x, _slope(from), d.z) * speed, hurts, kind_, r, life, 0.0, 0.0, 0.0)
+	run.bolt(from, Vector3(d.x, _slope(from), d.z) * speed, hurts, kind_, r, life, 0.0, 0.0, 0.0)
 	run.shot_by_boss(life)
 	_thrown += 1
 	if _thrown % 2 == 0:
 		if _thrown % 4 == 0:
-			horde.bolt(from, Vector3(d.x, _slope(from) + 0.36, d.z) * speed, hurts, kind_, r, minf(life, 3.0), 0.0, 0.0, 0.0)
+			run.bolt(from, Vector3(d.x, _slope(from) + 0.36, d.z) * speed, hurts, kind_, r, minf(life, 3.0), 0.0, 0.0, 0.0)
 		else:
-			horde.bolt(from, Vector3(d.x * speed, 7.5, d.z * speed), hurts, kind_, r * 1.15, minf(life, 3.0), 8.0, 0.0, 0.0)
+			run.bolt(from, Vector3(d.x * speed, 7.5, d.z * speed), hurts, kind_, r * 1.15, minf(life, 3.0), 8.0, 0.0, 0.0)
 
 
 func ring_of(count: int, kind_: int, speed: float, from: Vector3, turn: float = 0.0, r: float = 0.42) -> void:
@@ -559,7 +630,8 @@ func _lob(from: Vector3, to: Vector3, hang: float, kind_: int, r: float) -> void
 	v.y += 0.5 * 20.0 * hang
 	horde.bolt(from, v, dmg(0.8), kind_, 0.75, hang + 1.0, 20.0, 0.0, r)
 	run.shot_by_boss(hang + 1.0)
-	horde.zone(to, r, hang, 0.0, 0.0, 1)
+	run.zone(to, r, hang, 0.0, 0.0, 1)
+	run.threats[-1]["counts"] = true
 
 
 
@@ -597,7 +669,7 @@ func _bed(dt: float, to: Vector3, d: Vector3) -> void:
 				_go(aim_ * 24.0 * PACE, aim_, 2)
 				spin += dt
 				if fmod(spin, 0.24) < dt * 2.0:
-					mark(at, 2.6, 0.35 * WARN, 2.5, dmg(0.4), 3)
+					mark(at, 2.6, 0.71 * WARN, 2.5, dmg(0.4), 3)
 				if t < -2.0 - phase * 0.5:
 					_breather(1.6)
 		"pillows":
@@ -677,7 +749,7 @@ func _clock(dt: float, _to: Vector3, d: Vector3) -> void:
 				n += 1
 				aim_ = ahead(12.0) if n == 1 else (aim_ + ahead(12.0) * 0.5).normalized()
 				for k: int in 4:
-					mark(at + aim_ * (3.0 + n * 3.6) + aim_.cross(Vector3.UP) * (k - 1.5) * (2.2 + n * 0.5), 2.4, 0.6 * WARN, 0.0, dmg(0.9), 0)
+					mark(at + aim_ * (3.0 + n * 3.6) + aim_.cross(Vector3.UP) * (k - 1.5) * (2.2 + n * 0.5), 2.4, 0.68 * WARN, 0.0, dmg(0.9), 0)
 				if n > 5 + phase:
 					_breather(1.2)
 		"alarm":
